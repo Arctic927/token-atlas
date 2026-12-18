@@ -1,0 +1,41 @@
+#connections {
+  width:min(420px,94vw);
+  max-height:90dvh;
+  padding:23px;
+  font-size:15px;
+  -webkit-overflow-scrolling:touch;
+}
+#connections h2 { font-size:20px; letter-spacing:-.5px; }
+#connections .section-top { min-height:40px; margin-bottom:14px; gap:8px; }
+#connections .section-top .icon { background:#f2f4f8; margin-right:-3px; color:#354660; width:32px; height:32px; }
+#connections p { font-size:15px; line-height:1.65; margin:12px 0; overflow-wrap:anywhere; text-wrap:pretty; }
+#connections .group { background:#f4f6fa; border-radius:16px; overflow:hidden; margin-top:14px; }
+#connections .group>div { display:flex; align-items:center; }
+#connections .group>div+div { border-top:1px solid var(--line); }
+#connections .row { flex:1; min-height:54px; justify-content:flex-start; gap:11px; font-weight:500; text-align:left; padding:10px 13px; overflow-wrap:anywhere; }
+#connections .row svg { stroke:var(--blue); width:20px; height:20px; flex-shrink:0; }
+#connections .row .tail { margin-left:auto; width:16px; }
+#connections .row[aria-current=true],#connections .accent { color:var(--blue); }
+#connections .warn { color:#ca3131; }
+#connections .remove { padding:9px 13px; min-height:44px; flex-shrink:0; }
+#connections .action {
+  display:flex; width:100%; min-height:46px; padding:11px; border-radius:14px; margin-top:14px;
+  background:var(--blue); color:white; font-size:16px; font-weight:600; text-decoration:none; justify-content:center;
+}
+#connections .secondary { color:var(--blue); background:#edf4ff; }
+#connections .danger { background:#c62828; }
+#connections button:disabled { opacity:.65; }
+#connections .code { display:block; padding:12px; background:#f2f6fd; font-size:25px; font-weight:600; text-align:center; border-radius:15px; letter-spacing:2px; user-select:all; }
+#connections .qr { display:block; width:min(248px,100%); height:auto; margin:0 auto; image-rendering:pixelated; }
+#connections select,#connections textarea,#connections input[type=url] {
+  width:100%; background:#f3f6fa; border:1px solid var(--line); border-radius:13px; padding:12px;
+  font:inherit; font-size:16px; color:var(--ink); display:block; resize:vertical;
+}
+#connections textarea { height:96px; overflow-wrap:anywhere; }
+#connections details { margin:10px 0; line-height:1.6; overflow-wrap:anywhere; }
+#connections summary { color:var(--blue); cursor:pointer; }
+#connections code { word-break:break-all; }
+#connections .notice { color:#b42525; }
+@media (max-width:600px) {
+  #connections { padding:18px; padding-bottom:max(20px,env(safe-area-inset-bottom)); width:100%; margin:auto 0 0; max-width:none; border-radius:24px 24px 0 0; }
+}

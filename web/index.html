@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6fa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Token Atlas">
+  <meta name="referrer" content="no-referrer">
+  <title>Token Atlas · Codex 用量</title>
+  <!-- MOBILE -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b60ee'/%3E%3Cpath stroke='white' stroke-width='4' d='M8 24v-7m8 7V12m8 12V7'/%3E%3C/svg%3E">
+  <style>/* SHEET */</style>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></symbol>
+    <symbol id="done" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="tokens" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="active" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18M9 15l2 2 4-4"/></symbol>
+    <symbol id="peak" viewBox="0 0 24 24"><path d="M2 19 10.5 4 19 19H2Zm12-10L16.5 5 23 19h-4M7 10l3.5 2 3-2"/></symbol>
+    <symbol id="device" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap header-row">
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 30 30" fill="currentColor" aria-hidden="true">
+          <rect x="0" y="20" width="8" height="8" rx="2"/>
+          <rect x="10" y="20" width="8" height="8" rx="2"/>
+          <rect x="20" y="20" width="8" height="8" rx="2"/>
+          <rect x="0" y="10" width="8" height="8" rx="2" opacity=".32"/>
+          <rect x="10" y="10" width="8" height="8" rx="2" opacity=".72"/>
+          <rect x="20" y="10" width="8" height="8" rx="2"/>
+          <rect x="10" y="0" width="8" height="8" rx="2" opacity=".28"/>
+          <rect x="20" y="0" width="8" height="8" rx="2" opacity=".72"/>
+        </svg>
+        Token Atlas
+      </div>
+      <div class="tools">
+        <button id="status" class="icon status" aria-label="同步状态与统计说明"><svg><use href="#info"/></svg><span></span></button>
+        <button id="close-file" hidden>关闭文件</button>
+        <button id="sync" title="手动更新" aria-label="手动更新" hidden>
+          <svg aria-hidden="true"><use href="#refresh"/></svg>
+          <span id="sync-label" aria-hidden="true">手动更新</span>
+          <span id="sync-short" aria-hidden="true">更新</span>
+        </button>
+        <button class="icon" id="export" title="下载离线快照" aria-label="下载离线快照"><svg><use href="#download"/></svg></button>
+        <span class="separator" id="profile-separator"></span>
+        <button id="profile" aria-label="账号与设备" aria-haspopup="dialog"><span id="avatar"></span><span id="plan"></span><svg class="down"><use href="#chevron"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="sync-error" hidden>
+      <span id="sync-reason" role="alert"></span>
+      <button id="retry">重试</button>
+    </div>
+    <div id="sync-feedback" role="status" aria-live="polite" aria-atomic="true">
+      <svg aria-hidden="true"><use href="#done"/></svg>
+      <span id="sync-result"></span>
+    </div>
+    <div class="heading">
+      <h1>用量概览</h1>
+      <div class="range">
+        <div class="pager">
+          <button id="older" class="icon" aria-label="往前一段时间"><svg class="back"><use href="#chevron"/></svg></button>
+          <button id="dates" title="返回当前时间段"></button>
+          <button id="newer" class="icon" aria-label="往后一段时间"><svg><use href="#chevron"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <section class="stats" aria-label="区间统计">
+      <article class="card metric">
+        <h2><svg><use href="#tokens"/></svg>Token 总用量</h2>
+        <div class="stat-body"><div id="sum" class="number"></div><div id="trend" class="chart"></div></div>
+      </article>
+      <article class="card metric">
+        <h2><svg><use href="#active"/></svg>活跃天数</h2>
+        <div class="stat-body"><div id="days" class="number"></div><div id="bars" class="chart"></div></div>
+      </article>
+      <article class="card metric">
+        <h2><svg><use href="#peak"/></svg>单日峰值</h2>
+        <div class="stat-body"><div id="max" class="number"></div><button id="peak-day" title="查看峰值当天"><span></span><svg><use href="#chevron"/></svg></button></div>
+      </article>
+    </section>
+    <div class="card board">
+      <section class="heat">
+        <div class="section-top">
+          <div class="heat-title">
+            <h2>每日用量</h2>
+            <label class="period">
+              <svg><use href="#calendar"/></svg>
+              <select id="weeks" aria-label="时间跨度">
+                <option value="8">近 8 周</option>
+                <option value="12" selected>近 12 周</option>
+                <option value="26">近半年</option>
+                <option value="52">近一年</option>
+              </select>
+              <svg class="down"><use href="#chevron"/></svg>
+            </label>
+          </div>
+          <div class="legend" aria-label="颜色越深，用量越高">低 <span id="swatches"></span> 高</div>
+        </div>
+        <div id="calendar-grid" role="group" aria-label="用量热力图，用方向键选择日期"></div>
+      </section>
+      <div id="detail-slot">
+        <section id="detail" aria-label="当日明细">
+          <div class="section-top">
+            <div class="selected"><h2 id="date"></h2><span id="weekday"></span></div>
+            <div class="day-nav">
+              <button class="icon" id="prev" aria-label="前一天"><svg class="back"><use href="#chevron"/></svg></button>
+              <button class="icon" id="next" aria-label="后一天"><svg><use href="#chevron"/></svg></button>
+              <button class="icon" id="close-sheet" aria-label="收起明细"><svg><use href="#close"/></svg></button>
+            </div>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <button id="count" class="number" aria-haspopup="dialog"></button>
+          </div>
+          <div class="distribution">
+            <h3>Token 使用概况</h3>
+            <div id="projects"></div>
+            <button id="all-projects"></button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <div id="tip" role="tooltip" hidden></div>
+  <dialog id="detail-sheet" aria-labelledby="date">
+    <div class="grabber" aria-hidden="true"></div>
+  </dialog>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="section-top">
+      <h2 id="dialog-title"></h2>
+      <button class="icon" id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button>
+    </div>
+    <div id="dialog-body"></div>
+  </dialog>
+  <script type="application/json" id="state">/* STATE */</script>
+  <script>/* SCRIPT */</script>
+</body>
+</html>

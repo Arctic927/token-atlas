@@ -1,0 +1,29 @@
+# Private state, sessions and exports
+.local/
+.codex/
+.token-atlas/
+auth.json
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.jsonl*
+*.log
+*.private.html
+Token-Atlas-*.html
+Token Atlas Web/
+usage.bin*
+atlas-????????????.txt
+
+# Local builds and downloads
+node_modules/
+/dist/
+*.zip
+*.exe
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+.DS_Store
+Thumbs.db
