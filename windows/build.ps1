@@ -1,8 +1,46 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$iconPath = Join-Path $root '.local\Atlas.ico'
-New-Item -ItemType Directory -Path (Split-Path $iconPath) -Force | Out-Null
+$cache = Join-Path $root '.local'
+$work = Join-Path $cache 'native'
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+
+# Use the x64 MSVC toolchain and Windows SDK from Visual Studio / Build Tools.
+$vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (-not (Test-Path -LiteralPath $vswhere)) { throw 'Install VS 2022 Build Tools with Desktop development with C++.' }
+$vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $vs) { throw 'MSVC x64 tools are missing.' }
+& (Join-Path $vs 'Common7\Tools\Launch-VsDevShell.ps1') -SkipAutomaticLocation -Arch amd64 -HostArch amd64 | Out-Null
+if (-not (Get-Command rc.exe -ErrorAction SilentlyContinue)) { throw 'Install the Windows 10 or 11 SDK.' }
+
+# Only the static WebView2 loader is linked. The installed Evergreen runtime renders the UI.
+$version = '1.0.4402.50'
+$expected = 'CE932A5FC2E49A050839434EEC3D31F8FF0B7CB8E2FFCC79CB541B256F4B1F2B'
+$package = $env:TOKEN_ATLAS_WEBVIEW2_PACKAGE
+if (-not $package) {
+    $package = Join-Path $cache "Microsoft.Web.WebView2.$version.nupkg"
+    if (-not (Test-Path -LiteralPath $package)) {
+        $url = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$version/microsoft.web.webview2.$version.nupkg"
+        & curl.exe --fail --silent --show-error --max-time 120 --output "$package.part" $url
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to download the Microsoft.Web.WebView2 SDK from NuGet.' }
+        Move-Item -LiteralPath "$package.part" -Destination $package
+    }
+}
+$package = (Resolve-Path -LiteralPath $package).Path
+if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne $expected) {
+    throw "Unexpected SDK checksum. Please verify Microsoft.Web.WebView2 $version at $package."
+}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::OpenRead($package)
+try {
+    foreach ($file in 'include/WebView2.h','include/WebView2EnvironmentOptions.h','x64/WebView2LoaderStatic.lib') {
+        $entry = $zip.GetEntry("build/native/$file")
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $work $entry.Name), $true)
+    }
+} finally {
+    $zip.Dispose()
+}
+
+$iconPath = Join-Path $work 'Atlas.ico'
 Add-Type -AssemblyName System.Drawing
 $bmp = [System.Drawing.Bitmap]::new(128,128)
 $graphics = [System.Drawing.Graphics]::FromImage($bmp)
@@ -44,6 +82,18 @@ $file.Write($png.ToArray())
 $file.Dispose()
 $png.Dispose()
 $target = Join-Path $root 'Token Atlas.exe'
-& $compiler /nologo /target:winexe /optimize+ /codepage:65001 /r:System.Windows.Forms.dll "/win32icon:$iconPath" "/out:$target" (Join-Path $PSScriptRoot 'Launcher.cs')
-if ($LASTEXITCODE -ne 0) { throw "Compiler returned $LASTEXITCODE" }
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    & rc.exe /nologo /i $work /fo "$work\Atlas.res" Atlas.rc
+    if ($LASTEXITCODE -ne 0) { throw "Resource compiler returned $LASTEXITCODE" }
+    & cl.exe /nologo /std:c++17 /utf-8 /EHsc /O1 /MT /guard:cf /DNDEBUG /DUNICODE /D_UNICODE `
+        /I $work "/Fo$work\Launcher.obj" "/Fe$work\Atlas.exe" Launcher.cpp `
+        /link /SUBSYSTEM:WINDOWS /MANIFEST:NO /OPT:REF /OPT:ICF /GUARD:CF `
+        "$work\Atlas.res" "$work\WebView2LoaderStatic.lib" ole32.lib shell32.lib shlwapi.lib `
+        user32.lib advapi32.lib gdi32.lib dwmapi.lib winhttp.lib version.lib comctl32.lib ws2_32.lib comdlg32.lib
+    if ($LASTEXITCODE -ne 0) { throw "Compiler returned $LASTEXITCODE" }
+    Copy-Item -LiteralPath "$work\Atlas.exe" -Destination $target -Force
+} finally {
+    Pop-Location
+}
 Get-Item -LiteralPath $target | Select-Object Name, Length

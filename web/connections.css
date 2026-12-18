@@ -1,3 +1,15 @@
+.header-row.desktop { min-height: 72px; height:auto; gap:8px; flex-wrap:wrap; padding-block:12px; }
+.desktop .heading { margin:0; gap:20px; }
+.desktop h1 { font-size:25px; white-space:nowrap; }
+.desktop .tools { margin-left:auto; }
+.desktop-phone { height:36px; min-width:36px; gap:5px; margin:0 3px; padding:0 10px; border-radius:20px; color:var(--blue); font-weight:550; font-size:14px; }
+.desktop-phone:hover { background:var(--tint); }
+@media(max-width:965px) {
+  .desktop-phone { padding:0; }
+  .desktop-phone span { display:none; }
+  .desktop .heading { gap:12px; }
+  .desktop h1 { font-size:22px; }
+}
 #connections {
   width:min(420px,94vw);
   max-height:90dvh;

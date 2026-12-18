@@ -14,6 +14,7 @@ import { respond, json, deny, readJSON, mobileAsset, desktopEntry } from './lib/
 import { siteInfo,siteAccess,exportSite,configure,enabledSites,publish,stopPublishing,setSiteAddress } from './lib/site.mjs';
 
 const flags = new Set(process.argv.slice(2));
+const desktop = flags.has('--desktop');
 const port = Number(process.env.TOKEN_ATLAS_PORT || 43721);
 const url = 'http://127.0.0.1:' + port;
 const asset = file => readFileSync(join(root, 'web', file), 'utf8');
@@ -37,6 +38,14 @@ function lookup(id) {
 }
 const current = () => lookup(active);
 const links = createDevices({lookup,refresh,view,html,localOnly:true});
+let background;
+function reportBackground(sites) {
+  if (!desktop) return;
+  const enabled = links.stayOpen() || (sites || enabledSites()).includes(active);
+  if (enabled === background) return;
+  background = enabled;
+  console.log('atlas:background=' + Number(enabled));
+}
 
 function readBinding(p) {
   const scope = (p.account.key && load('binding-' + p.account.key)) || null;
@@ -224,7 +233,11 @@ async function serve(req,res) {
     refresh(current(),req.method === 'POST');
     return json(res,view(current()));
   }
-  if (req.method === 'POST' && req.url === '/manage') return manage(req,res);
+  if (req.method === 'POST' && req.url === '/manage') {
+    await manage(req,res);
+    if (res.statusCode === 200) reportBackground();
+    return;
+  }
   respond(res,404,'text/plain','Not found');
 }
 
@@ -270,6 +283,7 @@ if (flags.has('--web-address')) {
   writeFileSync(join(root,'Token Atlas.private.html'),html(view(p,false,true)),{mode:0o600});
   console.log('已生成离线快照。');
 } else {
+  const openBrowser = !desktop && flags.has('--open');
   const server = http.createServer((req,res) => {
     serve(req,res).catch(e => {
       const known = ['changed','busy','cli','revoked','account','address','binding','self','identity','invite','certificate','sync','conflict','thread','profile','offline','webAddress'];
@@ -278,7 +292,7 @@ if (flags.has('--web-address')) {
     });
   });
   server.on('error', async error => {
-    if (error.code === 'EADDRINUSE' && flags.has('--open')) {
+    if (error.code === 'EADDRINUSE' && openBrowser) {
       try {
         const health = await fetch(url + '/health', { redirect: 'error', signal: AbortSignal.timeout(1500) });
         if (await health.text() === 'token-atlas') { launch(); return; }
@@ -288,13 +302,21 @@ if (flags.has('--web-address')) {
     process.exitCode = 1;
   });
   server.listen(port, '127.0.0.1', () => {
-    console.log('Token Atlas  ' + url);
-    if (flags.has('--open')) launch();
+    if (desktop) {
+      // The tray process owns the only writer. EOF also covers a crashed host.
+      // Start reading after bind so an occupied port can fail immediately.
+      const stop = () => process.exit(0);
+      process.stdin.once('end',stop).once('error',stop).resume();
+    }
+    console.log(desktop ? 'atlas:ready' : 'Token Atlas  ' + url);
+    if (openBrowser) launch();
     refresh(current());
-    void links.resume();
+    void links.resume().then(() => reportBackground());
     // Only the opted-in local account gets background reads and uploads.
     const pollSites = () => {
-      for (const id of new Set(enabledSites())) {
+      const sites = enabledSites();
+      reportBackground(sites);
+      for (const id of new Set(sites)) {
         if (id !== active) continue;
         const p = lookup(id);
         refresh(p);

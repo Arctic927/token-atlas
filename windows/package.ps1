@@ -6,23 +6,32 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('token-atlas-build-' + [guid]::New
 $source = Join-Path $work 'source'
 $archive = Join-Path $work 'Token-Atlas-windows.zip'
 $allowed = @(
-    'LICENSE', 'README.md', 'Web.md', 'THIRD-PARTY-NOTICES.txt', 'package.json', 'server.mjs',
-    'docs/preview.png', 'docs/mobile.png', 'windows/Launcher.cs', 'windows/build.ps1',
+    'LICENSE', 'Web.md', 'THIRD-PARTY-NOTICES.txt', 'package.json', 'server.mjs',
     'lib/*.mjs', 'web/*.js', 'web/*.css', 'web/index.html', 'web/join.html',
     'web/icon.png', 'web/app.webmanifest'
 )
+$buildFiles = @('windows/Launcher.cpp', 'windows/build.ps1', 'windows/Atlas.manifest',
+                'windows/Atlas.rc', 'windows/QuickStart.txt')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
-    & git -C $root archive --format=zip "--output=$archive" HEAD -- @allowed
+    $commit = & git -C $root rev-parse --verify HEAD
+    if ($LASTEXITCODE -ne 0) { throw 'No committed source available.' }
+    $build = Join-Path $work 'build.zip'
+    & git -C $root archive --format=zip "--output=$build" $commit -- @allowed @buildFiles
     if ($LASTEXITCODE -ne 0) { throw 'Cannot archive the current commit.' }
-    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $source)
+    [IO.Compression.ZipFile]::ExtractToDirectory($build, $source)
     & (Join-Path $source 'windows\build.ps1') | Out-Null
-    # Add the launcher alone, leaving the build cache outside the archive.
+    # Omit the SDK, build tools and documentation screenshots from the runtime ZIP.
+    & git -C $root archive --format=zip "--output=$archive" $commit -- @allowed
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot archive the runtime files.' }
     $zip = [IO.Compression.ZipFile]::Open($archive, 'Update')
     try {
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
             $zip, (Join-Path $source 'Token Atlas.exe'), 'Token Atlas.exe'
+        ) | Out-Null
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $zip, (Join-Path $source 'windows\QuickStart.txt'), 'QuickStart.txt'
         ) | Out-Null
     } finally {
         $zip.Dispose()

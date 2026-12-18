@@ -341,11 +341,27 @@
       },devices),'action secondary'));
     } catch (e) { if (version === epoch) notice(e); }
   }
-  function openPhone() {
-    if (state.remote || location.hash !== '#phone') return;
-    history.replaceState(null,'',location.pathname);
+  // The Windows title bar already shows the product name.
+  const desktop = !state.remote && ['#desktop','#desktop-phone'].includes(location.hash);
+  if (desktop) {
+    const header = document.querySelector('.header-row');
+    header.classList.add('desktop');
+    header.querySelector('.brand').replaceWith(document.querySelector('.heading'));
+    const phone = build('button',null,'desktop-phone');
+    phone.append(symbol('phone'),build('span','手机扫码'));
+    phone.title = '手机扫码访问';
+    phone.setAttribute('aria-label',phone.title);
+    phone.onclick = showPhone;
+    document.getElementById('export').before(phone);
+  }
+  function showPhone() {
     profile = state.profileId;
     void sitePanel(true).catch(notice);
+  }
+  function openPhone() {
+    if (state.remote || !['#phone','#desktop-phone'].includes(location.hash)) return;
+    history.replaceState(null,'',location.pathname + (desktop ? '#desktop' : ''));
+    showPhone();
   }
   window.addEventListener('hashchange',openPhone);
   openPhone();
