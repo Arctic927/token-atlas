@@ -57,7 +57,7 @@ node server.mjs --open
 - 运行 `node --test` 检查会话解析、应用切换、数据隔离和导出等功能。
 - 编译 Windows x64 桌面版需要 Visual Studio 2022 或 Build Tools 的 C++ 桌面开发组件和 Windows SDK。在 Windows PowerShell 运行 `.\windows\build.ps1`。脚本从 NuGet 下载固定版本的 WebView2 SDK 并校验 SHA-256，也可设置 `TOKEN_ATLAS_WEBVIEW2_PACKAGE` 指向已下载的 nupkg。
 - 运行 `.\windows\package.ps1` 从当前 Git 提交生成 Windows 下载包和校验值，输出到 `dist`。
-- 程序内置四个图标。Windows 用户也可运行 `.\windows\local-icons.ps1` 从本机已安装的应用提取可用图标，重启后生效。
+- 首次安装和从 1.5.0 升级时，默认显示四个内置矢量图标。若希望改用已安装应用的原版图标，可在 Windows 上运行新版 `.\windows\local-icons.ps1`，然后重启程序。
 - [反馈问题](https://github.com/Arctic927/token-atlas/issues)时请注明操作系统、Node.js 和相关应用的版本。请用虚构数据复现，避免公开对话、真实路径、账号和密钥。
 
 ## 许可

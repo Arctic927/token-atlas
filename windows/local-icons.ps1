@@ -1,7 +1,7 @@
 # Copy the installed applications' own icons into the user's private cache.
 # Shortcuts are read for the local icon resource only. No target is launched.
 $ErrorActionPreference='Stop'
-$cache=Join-Path (Split-Path $PSScriptRoot -Parent) '.local\agent-icons'
+$cache=Join-Path (Split-Path $PSScriptRoot -Parent) '.local\custom-agent-icons'
 New-Item -ItemType Directory -Path $cache -Force | Out-Null
 foreach ($item in @{codex='OpenAI.Codex'; claude='Claude'}.GetEnumerator()) {
     try {

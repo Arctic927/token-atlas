@@ -80,8 +80,28 @@ async function sandbox(t) {
     }
     return {request,action,json,settled};
   }
-  return {start,stop,codex,claude};
+  return {start,stop,codex,claude,root};
 }
+
+test('upgrades use built-in icons while preserving the old cache and allowing new overrides',async t => {
+  const {root,start,stop} = await sandbox(t);
+  const icon = await readFile(join(root,'web','icon.png'));
+  const old = join(root,'.local','agent-icons');
+  const custom = join(root,'.local','custom-agent-icons');
+  await mkdir(old,{recursive:true});
+  await writeFile(join(old,'codex.png'),icon);
+  const upgraded = await start();
+  const page = await (await upgraded.request('/')).text();
+  assert.doesNotMatch(page,/\.agent-icon\.codex svg\{display:none\}/);
+  assert.deepEqual(await readFile(join(old,'codex.png')),icon);
+  await stop();
+  await mkdir(custom);
+  await writeFile(join(custom,'claude.png'),icon);
+  const optedIn = await start();
+  const next = await (await optedIn.request('/')).text();
+  assert.match(next,/\.agent-icon\.claude svg\{display:none\}/);
+  assert.doesNotMatch(next,/\.agent-icon\.codex svg\{display:none\}/);
+});
 
 test('local desktop switches sources, refreshes independently and exports only the active calendar',async t => {
   const {start,codex,claude} = await sandbox(t);

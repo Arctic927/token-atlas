@@ -26,7 +26,8 @@ function agentIcons() {
   const rules = [];
   for (const id of ['codex','claude','dsh','workbuddy']) {
     try {
-      const png = readFileSync(join(root,'.local','agent-icons',id + '.png'));
+      // Old agent-icons caches must not mask the new built-in artwork on upgrade.
+      const png = readFileSync(join(root,'.local','custom-agent-icons',id + '.png'));
       if (png.length < 100000 && png.readUInt32BE() === 0x89504e47) {
         rules.push('.agent-icon.' + id + '{color:transparent;background:white url(data:image/png;base64,' +
           png.toString('base64') + ') center / contain no-repeat}.agent-icon.' + id + ' svg{display:none}');

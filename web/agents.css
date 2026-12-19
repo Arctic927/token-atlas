@@ -1,10 +1,14 @@
 .header-row { gap:12px; height:auto; padding-block:18px 10px; }
 .agents { display:flex; align-items:center; }
 .agent-tab { position:relative; color:var(--ink); }
-.agent-icon { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; overflow:hidden; flex-shrink:0; background:#151c29; }
-.agent-icon.claude { background:#d97752; }
-.agent-icon.dsh { background:#edf2ff; }
-.agent-icon.workbuddy { background:linear-gradient(145deg,#0add97,#00ac9c); }
+.agent-icon {
+  display:grid; place-items:center; width:30px; height:30px;
+  flex-shrink:0; border-radius:29%; background:var(--badge);
+}
+.agent-icon.codex { --badge:#111827; }
+.agent-icon.claude { --badge:#e86d43; }
+.agent-icon.dsh { --badge:#2457ed; }
+.agent-icon.workbuddy { --badge:#00b88b; }
 .agent-icon svg { width:100%; height:100%; stroke:none; }
 .header-row .agents {
   gap:5px; padding:4px; border-radius:19px;
@@ -46,7 +50,7 @@
 .agent-entry > svg { width:15px; }
 .agent-entry span:last-of-type,.agent-entry > svg { color:var(--blue); }
 .agent-about { display:flex; align-items:center; gap:16px; padding:16px; background:#f4f6fa; border-radius:16px; margin-block:16px; }
-.agent-about .agent-icon { width:46px; height:46px; border-radius:13px; font-size:24px; }
+.agent-about .agent-icon { width:46px; height:46px; }
 #dialog .agent-about p { margin:0; }
 .agent-primary,.agent-space { margin-top:20px; width:100%; border-radius:14px; padding:13px; font-weight:600; }
 .agent-primary { background:var(--blue); color:white; }
@@ -72,7 +76,7 @@
   border:1px solid transparent; gap:14px; transition:background .18s,border-color .18s;
 }
 .agent-welcome .agent-tab::after { content:attr(data-name); font-size:15px; font-weight:600; letter-spacing:-.15px; }
-.agent-welcome .agent-icon { width:48px; height:48px; border-radius:14px; }
+.agent-welcome .agent-icon { width:48px; height:48px; }
 .agent-welcome .agent-tab:not(.connected) .agent-icon { opacity:.75; }
 .agent-welcome .agent-tab:is(:hover,:focus-visible) { background:#eff5ff; border-color:#c5dafe; }
 .agent-welcome .agent-tab:is(:hover,:focus-visible) .agent-icon { opacity:1; filter:none; }

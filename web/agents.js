@@ -6,15 +6,26 @@
     workbuddy:['WorkBuddy','从本机的 WorkBuddy 会话索引读取请求用量和项目名称。','TOKEN_ATLAS_WORKBUDDY_DIR']
   };
   const find = id => state.agents.find(a => a.id === id);
-  // Built-in pictograms keep the switcher usable on a clean installation,
-  // including computers that only have command-line clients installed.
+  // Draw every mark on the same grid so it stays readable at 26–48 CSS pixels.
   const pictograms = {
-    codex:'<path d="M15.7 3 26 8.9v13.3L16 28.5 5.4 22.4V9z" stroke="white" stroke-width="2.1" stroke-linejoin="round"/><path d="m10.5 12.3 3.8 3.7-3.8 3.6m6.5 0h4" stroke="white" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
-    claude:Array.from({length:13},(_,i) =>
-      '<path fill="white" d="M14.8 17 14.7 ' + [3.1,4.4,3.5,4.9][i%4] +
-      'l2.55-.48L17 17Z" transform="rotate(' + (i*360/13-8) + ' 16 16)"/>').join(''),
-    dsh:'<path d="M5 6c1-2 6.7 2 11.2 5.9 4.3-1 8 .1 11.1 3.3l-9.2 1.5-5.5 9.2-2.9-.5 1.7-10C7 12.1 4.5 8.2 5 6Z" stroke="#154ace" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 21h7" stroke="#698cff" stroke-width="2.3" stroke-linecap="round"/>',
-    workbuddy:'<g transform="rotate(-16 16 16)" fill="white"><path d="M8 13h16a3 3 0 0 1 3 3v4a6 6 0 0 1-6 6h-9a7 7 0 0 1-7-7v-3a3 3 0 0 1 3-3M6 10a11 11 0 0 1 20 0Z"/><path d="M12 18v3m8-3v3" stroke="#08a88c" stroke-width="2.6" stroke-linecap="round"/></g>'
+    codex: '<g stroke="white" stroke-width="2.15" stroke-linecap="round">' +
+      Array.from({length:6},(_,i) =>
+        `<path transform="rotate(${i*60} 16 16)" d="M11.4 18.66V10.1a5.9 5.9 0 0 1 11.45-2"/>`
+      ).join('') + '</g>',
+    // Each tapered ray has its own angle, length and half-width.
+    claude: '<g fill="white" transform="translate(16 16)">' +
+      [[-25,13,1.7],[6,11.5,1.3],[36,12.5,1.6],[68,11.7,1.2],[95,12.6,1.45],[125,12.1,1.7],
+       [154,11.5,1.25],[178,12.8,1.35],[208,11.5,1.7],[237,13,1.3],[270,12.3,1.26],[301,12.2,1.55]]
+        .map(([angle,r,w]) => `<path transform="rotate(${angle})"
+          d="M-.52 .5 L${-w} ${1.4-r} q0-1.4 ${w}-1.4 t${w} 1.4 L.6 .5Z"/>`).join('') +
+      '<circle r="3.6"/></g>',
+    dsh: `<path stroke="white" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round"
+      d="M7.5 26.5 10 17.6C6.1 13.4 6.4 7.9 8.4 5c.44-.64 1.16-.6 1.78-.12l6.18 6
+         C21.7 11.6 25 14.1 27 17c.9 1.2.3 1.9-1 1.9H16.8c-1.93 0-2.6.93-2.16 2.6l1.5 5"/>`,
+    workbuddy: '<g transform="rotate(-25 16 16)" fill="white">' +
+      '<path d="M5.7 11 7.9 5q.45-1.1 1.5-.6l3.6 1.7a30 30 0 0 1 6 0l3.6-1.7q1.05-.5 1.5.6l2.2 6Q16 9 5.7 11Z"/>' +
+      '<path d="M4.3 17c0-2.6 1.5-4.1 4.4-4.4a63 63 0 0 1 14.6 0c2.9.3 4.4 1.8 4.4 4.4v2.2c0 5.1-3.7 7.4-11.7 7.4S4.3 24.3 4.3 19.2Z"/>' +
+      '<path d="M11.6 17.4v3.4m8.8-3.4v3.4" stroke="var(--badge)" stroke-width="3.1" stroke-linecap="round"/></g>'
   };
   const mark = a => {
     const img = node('span',undefined,'agent-icon ' + a.id);
