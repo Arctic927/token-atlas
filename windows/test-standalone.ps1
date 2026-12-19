@@ -49,6 +49,7 @@ function Test-AtlasStartup([int]$run) {
     $process = Start-AtlasProbe
     $window = [IntPtr]::Zero
     $ready = $false
+    $firstWindow = $null
     [uint32]$owner = 0
     try {
         do {
@@ -60,11 +61,12 @@ function Test-AtlasStartup([int]$run) {
             if ($window -eq [IntPtr]::Zero) { continue }
             $null = [AtlasTestWindow]::GetWindowThreadProcessId($window, [ref]$owner)
             if ($owner -ne $process.Id) { throw 'Port already belongs to a different app instance.' }
+            if ($null -eq $firstWindow) { $firstWindow = $watch.ElapsedMilliseconds }
             if ([AtlasTestWindow]::GetWindow($window, 5) -eq [IntPtr]::Zero) { continue } # GW_CHILD
             try { $ready = $http.GetStringAsync('health').GetAwaiter().GetResult() -eq 'token-atlas' }
             catch { $ready = $false }
         } until ($ready)
-        "Launch $run, native window and service ready in $($watch.ElapsedMilliseconds) ms"
+        "Launch $run, native window in $firstWindow ms, window and service ready in $($watch.ElapsedMilliseconds) ms"
 
         # Do not send a mutation to any other process that happened to bind the port.
         $listener = Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort $port

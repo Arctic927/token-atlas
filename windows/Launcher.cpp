@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <utility>
 #ifdef ATLAS_STANDALONE
+#include <future>
 #include "Standalone.hpp"
 #endif
 
@@ -31,7 +32,7 @@ bool chinese = false;
 const wchar_t* ui(const wchar_t* en, const wchar_t* zh) {
     return chinese ? zh : en;
 }
-bool ready, background, tray, pendingPhone, loading, failed;
+bool ready, background, tray, pendingPhone, loading, failed, animate;
 ULONGLONG started;
 unsigned generation;
 ComPtr<ICoreWebView2Controller> controller;
@@ -143,6 +144,8 @@ void dropView() {
 }
 void resize() {
     if (!controller) return;
+    // Keep the native loading indicator visible until the service is listening.
+    if (!ready) { controller->put_IsVisible(FALSE); return; }
     const bool minimized=IsIconic(window)!=FALSE;
     BOOL visible=TRUE;
     controller->get_IsVisible(&visible);
@@ -266,7 +269,7 @@ void show(bool phone) {
     if (controller) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
 }
 void pollService() {
-    if (failed) return;
+    if (failed || !server.value) return;
     if (WaitForSingleObject(server.value,0)!=WAIT_TIMEOUT) {
         fail(ready ? ui(L"The local service stopped. Reopen Token Atlas.",L"本机同步服务已停止，请重新打开 Token Atlas。") :
 #ifdef ATLAS_STANDALONE
@@ -296,6 +299,7 @@ void pollService() {
             if (!ready && line=="atlas:ready") {
                 ready=true;
                 SetTimer(window,1,1200,nullptr);
+                resize();
                 navigate();
             } else if (line=="atlas:background=1") {
                 background=true;
@@ -320,6 +324,7 @@ LRESULT CALLBACK windowProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
     switch (msg) {
     case WM_TIMER:
         pollService();
+        if (!ready && animate && !IsIconic(hwnd)) InvalidateRect(hwnd,nullptr,FALSE);
         return 0;
     case WM_SIZE:
         resize();
@@ -344,11 +349,23 @@ LRESULT CALLBACK windowProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
     case WM_PAINT: {
         PAINTSTRUCT paint;
         HDC dc=BeginPaint(hwnd,&paint);
-        if (!view) {
+        if (!ready || !view) {
             RECT rect;
             GetClientRect(hwnd,&rect);
             int size=MulDiv(56,GetDpiForWindow(hwnd),96);
             DrawIconEx(dc,(rect.right-size)/2,(rect.bottom-size)/2,icon,size,size,0,nullptr,DI_NORMAL);
+            if (animate && !ready) {
+                const int x=rect.right/2-size, y=rect.bottom/2+size;
+                const auto track=[&](int left,int width,COLORREF color) {
+                    RECT r{left,y,left+width,y+std::max(3,size/16)};
+                    SetDCBrushColor(dc,color);
+                    FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+                };
+                const int step=int((GetTickCount64()-started)%1440);
+                const int offset=MulDiv(std::min(step,1440-step),2*size-size/3,720);
+                track(x,2*size,RGB(221,230,245));
+                track(x+offset,size/3,RGB(30,100,247));
+            }
         }
         EndPaint(hwnd,&paint);
         return 0;
@@ -447,9 +464,7 @@ int run(HINSTANCE instance,const wchar_t* args) {
     }
 #ifdef ATLAS_STANDALONE
     wstring node;
-    if (!standalone::initialize(userDir,base,node))
-        return snapshot ? 1 : alert(ui(L"Could not prepare Token Atlas. Check free disk space and permissions, then reopen the app.",
-                                       L"无法准备运行文件，请检查磁盘空间和用户目录权限后重新打开。"));
+    if (snapshot && !standalone::initialize(userDir,base,node)) return 1;
 #else
     auto node=findNode();
     if (node.empty()) return snapshot ? 1 : alert(ui(L"Node.js was not found. Install Node.js 24 LTS or Node.js 22.15 or later in the 22.x series.",L"找不到 Node.js，请安装 Node.js 24 LTS 或 22.15 以上的 22 系列版本。"));
@@ -483,16 +498,40 @@ int run(HINSTANCE instance,const wchar_t* args) {
         nullptr,nullptr,instance,nullptr);
     if (!window) return alert(ui(L"Could not create the Token Atlas window.",L"无法创建应用窗口。"));
     DwmSetWindowAttribute(window,DWMWA_CAPTION_COLOR,&Surface,sizeof(Surface));
-    if (!startService(node,false)) return alert(ui(L"Could not start the local service. Check file permissions.",L"无法启动本机服务，请检查文件权限。"));
+    const auto startError=ui(L"Could not start the local service. Check file permissions.",L"无法启动本机服务，请检查文件权限。");
+#ifdef ATLAS_STANDALONE
+    // Warm up WebView2 in parallel with first-run extraction. Only the UI thread
+    // starts the service, so closing during extraction cannot leave a child behind.
+    std::future<bool> preparing;
+    try {
+        preparing=std::async(std::launch::async,[&] { return standalone::initialize(userDir,base,node); });
+    } catch (...) { return alert(startError); }
+#else
+    if (!startService(node,false)) return alert(startError);
+#endif
+    BOOL enabled=TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&enabled,0);
+    animate=enabled!=FALSE;
     started=GetTickCount64();
     SetTimer(window,1,40,nullptr);
     show(phone);
     MSG msg{};
     while (GetMessageW(&msg,nullptr,0,0)>0) {
+#ifdef ATLAS_STANDALONE
+        if (!failed && msg.hwnd==window && msg.message==WM_TIMER && preparing.valid() &&
+            preparing.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
+            bool ok=false;
+            try { ok=preparing.get(); } catch (...) { ok=false; }
+            if (!ok) fail(ui(L"Could not prepare Token Atlas. Check free disk space and permissions, then reopen the app.",
+                             L"无法准备运行文件，请检查磁盘空间和用户目录权限后重新打开。"));
+            else if (!startService(node,false)) fail(startError);
+            started=GetTickCount64();
+        }
+#endif
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
-    WaitForSingleObject(server.value,2500);
+    if (server.value) WaitForSingleObject(server.value,2500);
     return int(msg.wParam);
 }
 } // namespace
