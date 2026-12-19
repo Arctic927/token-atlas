@@ -65,10 +65,21 @@
 .no-agent header,.no-agent .heading,.no-agent .stats,.no-agent .board,.no-agent #sync-error { display:none; }
 .agent-empty { display:grid; place-items:center; min-height:calc(100dvh - 28px); padding:24px 0; }
 .agent-welcome {
+  position:relative;
   width:min(620px,100%); padding:45px 36px 34px; border-radius:30px;
   text-align:center; box-shadow:0 14px 60px #2748770a,0 3px 10px #132f5805;
 }
+.agent-welcome #language-picker { position:absolute; top:16px; right:16px; }
+.agent-entry span:last-of-type { font-size:14px; }
+.agent-about p, .agent-welcome h2 { overflow-wrap:anywhere; }
+.agent-about p { text-wrap:pretty; }
+.agent-welcome:lang(en) h2 { letter-spacing:-.6px; }
 .agent-welcome .brand { justify-content:center; font-size:20px; letter-spacing:-.65px; }
+@media(max-width:460px) {
+  .agent-welcome #language-picker { top:28px; right:14px; }
+  .agent-welcome .brand { justify-content:flex-start; }
+  .agent-welcome h2 { text-wrap:balance; }
+}
 .agent-welcome h2 { font-size:28px; letter-spacing:-.8px; margin:28px 0; }
 .agent-welcome .agents { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
 .agent-welcome .agent-tab {

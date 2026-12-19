@@ -1,9 +1,12 @@
 (() => {
+  const t = AtlasLocale.t;
+  const picker = $('language-picker');
+  const records = n => t(n.toLocaleString('en-US') + (n === 1 ? ' record' : ' records'), n + ' 份记录');
   const info = {
-    codex:['Codex','自动查找这台电脑上的 Codex 会话和归档，按日期和项目统计用量。','CODEX_HOME'],
-    claude:['Claude','读取 Claude Code 的本机项目和桌面端的标准代码会话。普通云端聊天没有本机计数时不会计入。','TOKEN_ATLAS_CLAUDE_DIR'],
-    dsh:['DSH NEXT','自动查找 DSH NEXT 会话，包括 DSH_HOME 指向的自定义目录。','TOKEN_ATLAS_DSH_DIR'],
-    workbuddy:['WorkBuddy','从本机的 WorkBuddy 会话索引读取请求用量和项目名称。','TOKEN_ATLAS_WORKBUDDY_DIR']
+    codex:['Codex',t('Find Codex sessions and archives on this computer and group usage by day and project.','自动查找这台电脑上的 Codex 会话和归档，按日期和项目统计用量。'),'CODEX_HOME'],
+    claude:['Claude',t('Read Claude Code projects and compatible desktop sessions. Cloud chats with no local usage records are excluded.','读取 Claude Code 的本机项目和桌面端的标准代码会话。普通云端聊天没有本机计数时不会计入。'),'TOKEN_ATLAS_CLAUDE_DIR'],
+    dsh:['DSH NEXT',t('Find local DSH NEXT sessions, including the folder specified by DSH_HOME.','自动查找 DSH NEXT 会话，包括 DSH_HOME 指向的自定义目录。'),'TOKEN_ATLAS_DSH_DIR'],
+    workbuddy:['WorkBuddy',t('Read token counts and project names from the local WorkBuddy session index.','从本机的 WorkBuddy 会话索引读取请求用量和项目名称。'),'TOKEN_ATLAS_WORKBUDDY_DIR']
   };
   const find = id => state.agents.find(a => a.id === id);
   // Draw every mark on the same grid so it stays readable at 26–48 CSS pixels.
@@ -39,11 +42,11 @@
     return el;
   }
   const nav = node('nav',undefined,'agents');
-  nav.setAttribute('aria-label','切换 Agent');
+  nav.setAttribute('aria-label',t('Switch apps','切换 Agent'));
   const brand = document.querySelector('.brand');
   brand.replaceWith(nav);
   const manager = button('',() => settings(),'icon');
-  manager.title = '管理接入';
+  manager.title = t('Manage apps','管理接入');
   manager.setAttribute('aria-label',manager.title);
   manager.id = 'manage-agents';
   manager.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m5 0h9M3 12h10m5 0h3M3 18h5m5 0h8"/><circle cx="9.5" cy="6" r="2.5"/><circle cx="15.5" cy="12" r="2.5"/><circle cx="10.5" cy="18" r="2.5"/></svg>';
@@ -51,10 +54,10 @@
   const title = document.querySelector('.heading h1');
   const blank = node('section',undefined,'agent-empty');
   const welcome = node('div',undefined,'card agent-welcome');
-  const prompt = node('h2','选择要接入的应用');
+  const prompt = node('h2',t('Choose an app to connect','选择要接入的应用'));
   const privacy = node('div',undefined,'agent-private');
   privacy.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>';
-  privacy.append('仅读取本机记录，不上传会话');
+  privacy.append(t('Sessions stay on this computer.','仅读取本机记录，不上传会话'));
   welcome.append(brand,prompt,privacy);
   blank.append(welcome);
   document.querySelector('.stats').before(blank);
@@ -75,11 +78,11 @@
     nav.append(btn);
   }
   function settings() {
-    const body = panel('管理接入');
+    const body = panel(t('Manage apps','管理接入'));
     const list = node('div',undefined,'agent-list');
     for (const a of state.agents) {
       const entry = button('',() => configure(a.id),'agent-entry');
-      const label = a.scanning ? '读取中' : a.problem ? '需重试' : a.connected ? '已接入' : '未接入';
+      const label = a.scanning ? t('Reading','读取中') : a.problem ? t('Retry','需重试') : a.connected ? t('Connected','已接入') : t('Not connected','未接入');
       entry.append(mark(a),node('strong',a.name),node('span',label));
       entry.insertAdjacentHTML('beforeend',icon('chevron'));
       list.append(entry);
@@ -89,17 +92,17 @@
   function configure(id) {
     const a = find(id);
     const [name,description,env] = info[id];
-    const body = panel(a.enabled ? name : '接入 ' + name);
+    const body = panel(a.enabled ? name : t('Connect ','接入 ') + name);
     const row = node('div',undefined,'agent-about');
     row.append(mark(a),node('p',description));
     body.append(row);
     if (a.connected) {
-      body.append(node('p',a.files + ' 份本机记录' + (a.synced ? ' · ' + dateTime(a.synced) : '')));
+      body.append(node('p',t(records(a.files),a.files + ' 份本机记录') + (a.synced ? ' · ' + dateTime(a.synced) : '')));
       if (id === state.agent.id && state.workspaces?.length > 1) {
         const select = node('select',undefined,'agent-space');
-        select.setAttribute('aria-label','选择本机 Codex 工作区');
+        select.setAttribute('aria-label',t('Choose a local Codex workspace','选择本机 Codex 工作区'));
         for (const group of state.workspaces) {
-          const option = node('option','工作区 ' + (group.index+1) + ' · ' + group.files + ' 份记录 · ' + (group.latest || '暂无用量'));
+          const option = node('option',t('Workspace ','工作区 ') + (group.index+1) + ' · ' + records(group.files) + ' · ' + (group.latest || t('No usage yet','暂无用量')));
           option.value = group.handle;
           option.selected = group.selected;
           select.append(option);
@@ -107,16 +110,17 @@
         select.onchange = () => perform('workspace',id,select.value);
         body.append(select);
       }
-      if (id !== state.agent.id) body.append(button('查看用量',() => perform('select',id)));
+      if (id !== state.agent.id) body.append(button(t('View usage','查看用量'),() => perform('select',id)));
     } else {
-      body.append(node('p','无需登录或填写 API Key。会话只在本机读取，不会上传或修改。'));
+      body.append(node('p',t('No sign-in or API key required. Token Atlas reads your sessions locally without uploading or modifying them.','无需登录或填写 API Key。会话只在本机读取，不会上传或修改。')));
       if (a.problem) {
-        body.append(node('p',a.problem,'agent-problem'),
-          node('p','若记录存放在其他位置，可设置环境变量 ' + env + ' 后重新打开程序。'));
+        body.append(node('p',AtlasLocale.message(a.problem),'agent-problem'),
+          node('p',t('If you store sessions elsewhere, set ' + env + ' to that folder and restart Token Atlas.',
+            '若记录存放在其他位置，可设置环境变量 ' + env + ' 后重新打开程序。')));
       }
-      const connect = button(a.scanning ? '正在读取…' : a.problem ? '重新检测' : '自动接入',() => {
+      const connect = button(a.scanning ? t('Reading…','正在读取…') : a.problem ? t('Try again','重新检测') : t('Connect automatically','自动接入'),() => {
         connect.disabled = true;
-        connect.textContent = '正在读取…';
+        connect.textContent = t('Reading…','正在读取…');
         pending = id;
         void perform('connect',id);
       });
@@ -124,10 +128,10 @@
       body.append(connect);
       if (a.scanning) pending = id;
     }
-    if (a.enabled) body.append(button('断开接入',() => {
-      const body = panel('断开 ' + a.name + '？');
-      body.append(node('p','将清除本应用的统计缓存，原始会话文件保持不变。以后可以重新接入。'),
-        button('确认断开',() => perform('disconnect',id),'agent-primary remove'));
+    if (a.enabled) body.append(button(t('Disconnect','断开接入'),() => {
+      const body = panel(t('Disconnect ' + a.name + '?','断开 ' + a.name + '？'));
+      body.append(node('p',t('This clears cached usage for this app and keeps the original session files. You can reconnect at any time.','将清除本应用的统计缓存，原始会话文件保持不变。以后可以重新接入。')),
+        button(t('Disconnect','确认断开'),() => perform('disconnect',id),'agent-primary remove'));
     },'agent-unlink'));
   }
   dialog.addEventListener('close',() => { if (!dialog.open) pending = ''; });
@@ -147,7 +151,7 @@
       window.applyAgentView(next,true,action === 'workspace');
     } catch {
       pending = '';
-      panel('操作未完成').append(node('p','请检查本机服务和目录权限，再试一次。'));
+      panel(t('Could not complete the request','操作未完成')).append(node('p',t('Check that Token Atlas is running and can read the session folder, then try again.','请检查本机服务和目录权限，再试一次。')));
     } finally {
       busy = false;
       renderStatus();
@@ -199,20 +203,22 @@
       btn.classList.toggle('reading',a.scanning && !a.connected);
       btn.setAttribute('aria-pressed',String(chosen));
       btn.dataset.name = a.name;
-      btn.setAttribute('aria-label',(a.connected ? chosen ? '管理 ' : '切换到 ' : '接入 ') + a.name);
+      btn.setAttribute('aria-label',(a.connected ? chosen ? t('Manage ','管理 ') : t('Switch to ','切换到 ') : t('Connect ','接入 ')) + a.name);
     }
     const hasCalendar = active.connected || !!active.synced;
     document.body.classList.toggle('no-agent',!hasCalendar);
     blank.hidden = hasCalendar;
     $('export').hidden = $('sync').hidden = !hasCalendar;
-    title.textContent = hasCalendar ? active.name + ' 用量' : '用量概览';
+    title.textContent = hasCalendar ? active.name + t(' usage',' 用量') : t('Usage overview','用量概览');
     document.title = 'Token Atlas · ' + title.textContent;
     if (hasCalendar && nav.parentElement === welcome) {
       document.querySelector('.header-row').prepend(nav);
+      $('status').before(picker);
     } else if (!hasCalendar && nav.parentElement !== welcome) {
+      welcome.prepend(picker);
       welcome.insertBefore(nav,privacy);
     }
-    if (!hasCalendar) prompt.textContent = state.agents.some(a=>a.scanning) ? '正在整理本机记录…' : '选择要接入的应用';
+    if (!hasCalendar) prompt.textContent = state.agents.some(a=>a.scanning) ? t('Reading local sessions…','正在整理本机记录…') : t('Choose an app to connect','选择要接入的应用');
     if (!busy && pending && dialog.open) {
       const a = find(pending);
       if (a && !a.scanning) {

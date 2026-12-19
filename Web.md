@@ -1,70 +1,119 @@
-# 手机上查看 Token Atlas
+# View Token Atlas on your phone
 
-## 个人日历
+This guide covers the optional **legacy classic mode** for Codex. The default [desktop app](README.md) keeps usage on your computer and leaves phone sync off.
 
-已配置站点的电脑可点击 Windows 客户端顶部的「手机扫码」，也可以点击头像 →「手机扫码访问」。在手机上扫描，确认打开的是自己的 HTTPS 站点，点「打开日历」。可在自己的私人设备勾选记住密钥。以后在这个浏览器中打开同一站点会自动解锁。
+Close the desktop app before starting classic mode. Run this command in the Token Atlas folder.
 
-个人链接包含密钥，扫码后网页会清除地址栏中的密钥片段。不要分享个人链接、二维码或密钥。点顶部信息图标 →「锁定并忘记密钥」可以移除当前浏览器保存的密钥。清除站点数据、更换浏览器或添加到主屏幕后可能需要再次解锁。这时选择「个人日历」，粘贴电脑版提供的个人链接或解锁密钥。
+```sh
+node server.mjs --classic --open
+```
 
-## 公开给朋友使用
+Classic mode can resume previously configured sharing and uploads. If you already have a site, you can open your calendar right away. For a new installation, start with [Set up a personal site](#set-up-a-personal-site).
 
-只分享不带 `#` 片段的网页地址。首次访问默认打开「本地查看」。请在使用 Codex 的那台电脑上打开，推荐桌面 Chrome 或 Edge。
+## Open your personal calendar
 
-**自动读取**。电脑启动本版 Token Atlas 后，在网页点「通过电脑版自动读取」，新标签页会打开本机日历，客户端会自动识别会话目录。此入口使用默认本机端口 43721，不向公网网页开放客户端数据接口。若出现连接失败，请先启动电脑版。使用自定义端口时请直接访问客户端显示的本机地址。
+1. On your computer, click your profile picture and choose **Open on phone**. In the classic Windows client, you can also click **Phone** in the toolbar.
+2. Scan the QR code with your phone. Check that the address belongs to your own HTTPS site, then tap **Open calendar**.
+3. On a private device, you can select **Remember the key on this personal device**. The same browser will unlock the calendar automatically on future visits.
 
-**临时查看**。可以直接把 `sessions` 文件夹拖到网页虚线区域，也可以点「获取本地权限」→「本次读取文件夹」。Windows 打开「此电脑」→ C 盘 → 用户 → 自己的用户名，打开 `.codex`，只选择里面的 `sessions`。macOS 和 Linux 的操作提示可在弹窗内切换。自定义了 `CODEX_HOME` 时，请选择对应位置的 `sessions`。系统可能显示「上传」确认，网页在浏览器中处理文件，不会把它们传给服务器。下次查看需要重新选择。
+**Keep your private link, QR code and key to yourself.** The link includes the decryption key. The page removes the key fragment from the address bar after opening the link. To remove a saved key from the current browser, tap the information icon and choose **Lock and forget key**.
 
-**出现「包含系统文件」时**，请取消选择。Chromium 的[敏感目录保护](https://chromium.googlesource.com/chromium/src.git/+/HEAD/chrome/browser/file_system_access/blocklist_policy.md)会限制对用户主目录下 `.codex` 的持续访问。[网页目录选择器](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker)也无法首次自动定位到指定的绝对路径。若浏览器还限制一次性读取，请使用电脑版或离线快照。无需调整系统权限。
+After you clear site data, switch browsers or add the site to your home screen, you may need to unlock it again. Choose **My calendar** and paste the private link or key from your computer.
 
-仅在会话已经位于浏览器允许访问的自定义目录时，可勾选「记住自定义目录」。授权有效时，每次打开、回到前台或在前台每分钟都会重新检查。右上角点「文件夹」可切换账号，或忘记目录并清除缓存。也可在浏览器的站点设置里撤销授权。
+## Share the site with others
 
-网页递归读取 `.jsonl` 和 `.jsonl.zst`，首次扫描大文件夹可能耗时。之后复用没有变化的文件统计。项目名、日期、用量和用途分类缓存在本机。缓存不包含会话正文、账号原始标识或文件路径文本。浏览器权限按来源管理，同协议、主机和端口下的其他页面可能访问该存储。仅在信任网站及使用私人设备时记住文件夹。
+Share only the public site address. Remove the `#` and everything after it. First-time visitors start on **Local files** and can view their own usage on the computer where they use Codex. Desktop Chrome or Edge is recommended.
 
-也可点击「导入单独的会话或离线快照」。
+### Open the desktop calendar
 
-- 一个或多个来自同一账号和工作区、未压缩的 Codex `.jsonl` 会话文件。Windows 默认在 `%USERPROFILE%\.codex\sessions`，macOS 和 Linux 默认在 `~/.codex/sessions`。仅统计所选会话，并按提问中的关键词归纳用途。较旧的文件可能需要单独打开。
-- 一份 Token Atlas 电脑版导出的 HTML 快照。此模式沿用快照里的统计和概括。网页只读取其中的用量数据，不运行导入文件的脚本。
+Start Token Atlas on the computer, then select **Open desktop calendar** on the site. The local calendar opens in a new tab and the desktop app locates the session folder. This shortcut uses local port `43721`. It gives the public site no access to the desktop data API.
 
-访客文件在浏览器中解析。应用不上传文件，不在服务器保存访客档案，不需要提供账号、密码、Cookie、API Key 或 `auth.json`。单独导入时可点击「关闭文件」清空当前视图。网站服务器仍可能有常规的 HTTP 访问日志。
+If the connection fails, check that Token Atlas is running. If you changed the port, open the local address shown by the app directly.
 
-[官方网页登录流程](https://developers.openai.com/siwc/website)需要后端处理授权码，网站登录授权不包含完整的 Codex 历史用量和项目用途。要自动读取自己的账号用量，可在个人电脑运行干净的客户端并使用本机 Codex 登录。
+### Read a folder once
 
-## 更新数据
+Drag the `sessions` folder into the dashed area or select **Allow local access** → **Read folder once**. Select only `sessions` inside `.codex`.
 
-电脑端负责读取当前账号及本机项目，使用 AES-256-GCM 加密后通过系统 OpenSSH 的 SFTP 更新文件。每天的项目与概括只取自这台电脑，发布前会过滤疑似敏感内容。浏览器使用本机密钥解密。服务器只提供静态文件，无需部署应用后端、数据库或 Codex。
+- **Windows** — Open **This PC** → **C:** → **Users** → your username → `.codex` → `sessions`. The default path is `%USERPROFILE%\.codex\sessions`.
+- **macOS and Linux** — Select the corresponding tab in the dialog for instructions. The default path is `~/.codex/sessions`.
+- **Custom location** — If you set `CODEX_HOME`, choose the `sessions` folder inside that directory.
 
-- 电脑版运行时约每 30 秒检查会话，约每 10 分钟同步账号。系统重启后需再次启动应用。电脑「手动更新」可提前检查和推送。
-- 手机打开、切回前台、恢复联网或点「手动更新」时读取最新文件，前台每分钟自动检查。电脑关机期间手机可读到上次成功上传的数据。若电脑已跨天没有上传，网页会标明数据时间。
-- 遇到错误，先查看电脑顶部的失败原因，再点「重试」。手机不能远程唤醒电脑或强制它同步账号。电脑可在「自托管网页」中停止上传，这会保留已上传的内容。
+The browser may ask you to confirm an upload. Token Atlas processes the files in the browser and keeps them on the device. You will need to select the folder again next time.
 
-## 新建个人站点
+If the browser reports that the folder contains system files, cancel the selection. Chromium’s [sensitive directory protections](https://chromium.googlesource.com/chromium/src.git/+/HEAD/chrome/browser/file_system_access/blocklist_policy.md) can prevent persistent access to `.codex` in your home directory. The [browser directory picker](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker) also cannot start at an arbitrary absolute path on the first visit. If one-time access is blocked too, use the desktop app or an offline snapshot. Leave your system permissions unchanged.
 
-已经完成部署的站点无需重复配置。
+### Remember a custom folder
 
-1. 准备可信的 HTTPS 静态站点或子目录。独立来源可以隔离浏览器存储。同一协议、主机和端口下的其他网页若可运行脚本，也能读取这个来源下记住的密钥。共享站点建议保持「记住密钥」关闭。妥善管理服务器上的代码与访问权限。
-2. 电脑客户端点头像 →「自托管网页」→「在本机生成网页」，或在已登录的应用目录执行 `node server.mjs --web`。将面板指定的目录中以下 5 个文件传到服务器。每个站点只关联一个账号。请勿上传 `.local`、电脑程序、私人 HTML 快照或授权信息。
+Select **Remember a custom folder** only if your sessions are already in a location the browser allows. While permission remains valid, the page checks for changes when it opens, when you return to the tab and once a minute while the tab is visible. Use **Folder** in the upper right to switch accounts or forget the folder and clear its cache. You can also revoke access in your browser’s site settings.
 
-| 文件 | 用途 |
-|---|---|
-| `index.html` | 只读日历和解锁界面 |
-| `icon.png` | 主屏幕图标 |
-| `app.webmanifest` | 网页应用设置 |
-| `usage.bin` | 加密的每日用量、项目名及用途短语 |
-| `atlas-站点编号.txt` | 自动上传时核对站点，保留原名 |
+The page scans subfolders for `.jsonl` and `.jsonl.zst` files. The first scan of a large folder may take time. Later scans reuse totals for unchanged files. The local cache stores project names, dates, token counts and usage categories. It excludes conversation text, raw account identifiers and file path strings.
 
-3. 禁止目录浏览和脚本注入，给 `usage.bin` 设置 `Cache-Control: no-store`，清单类型设为 `application/manifest+json`。标记文件只需允许 SFTP 客户端读取。不要对公网开放电脑端口。
-4. 先确认本机能通过 OpenSSH 密钥连接并已核实主机指纹。建议使用只能读写目标目录的 SFTP 账号。在应用目录运行以下命令，用面板里的 12 位站点编号替换示例编号，并改成自己的 HTTPS 地址、SSH 主机与目标目录。
+Only remember a folder on a private device and a site you trust. Other pages on the same origin (the same protocol, host and port) may have access to the browser’s stored data.
+
+### Import individual sessions or a snapshot
+
+Select **Import sessions or a snapshot** and choose one of the following options.
+
+- **Codex sessions** — Select one or more uncompressed `.jsonl` files from the same account and workspace. Only the selected sessions count toward usage. Token Atlas infers categories from keywords in prompts. Older files may need to be opened individually.
+- **Offline snapshot** — Select one HTML snapshot exported from Token Atlas. The page reads the saved usage and summaries without running scripts from the imported file.
+
+Click **Close file** to clear the current view. Guest files stay in the browser. Token Atlas stores no guest profiles on the server and requires no account, password, cookies, API key or `auth.json`. The web server may still keep standard HTTP access logs.
+
+The [official website sign-in flow](https://developers.openai.com/siwc/website) requires a backend to exchange the authorization code. Website sign-in does not grant access to your complete Codex usage history or project details. To retrieve account usage automatically, use a clean installation of Token Atlas on your own computer, sign in to Codex locally and run classic mode.
+
+## How updates work
+
+Classic mode reads account usage and project activity on your computer. Daily project details and summaries come from local sessions. Token Atlas filters potentially sensitive content, encrypts the calendar with AES-256-GCM and uploads it over SFTP using the system’s OpenSSH client. The browser decrypts the file locally with your key. The server only serves static files, so no application backend, database or Codex installation is required there.
+
+- **Computer** — While classic mode runs, it checks local sessions about every 30 seconds and syncs account usage about every 10 minutes. Restart classic mode after rebooting. Select **Refresh** to check for changes and upload sooner.
+- **Phone** — The page retrieves the latest upload when you open it, return to it, reconnect to the internet or tap **Refresh**. While visible, it also checks every minute. If the computer is off, the last successful upload remains available. The page shows the data timestamp if the last upload was on a previous day.
+- **Errors** — Read the error at the top of the calendar on your computer, then select **Retry**. Your phone cannot wake the computer or force an account sync.
+- **Stop uploads** — Open **Self-hosted site** and choose **Stop automatic uploads**. Existing files remain on the server.
+
+## Set up a personal site
+
+Each site is tied to one account. Skip this section if your site is already configured.
+
+### 1. Choose a trusted HTTPS host
+
+Use a static site or subdirectory under your control. A dedicated origin isolates browser storage. Scripts running on other pages with the same protocol, host and port could read a remembered key. Leave **Remember the key on this personal device** off on a shared site. Restrict who can modify the files and server configuration.
+
+### 2. Generate and upload the site files
+
+In classic mode, click your profile picture and choose **Self-hosted site** → **Create site files**. Alternatively, after signing in to Codex, run `node server.mjs --web` from the Token Atlas folder.
+
+Upload only these five files from the folder shown by Token Atlas. Keep `.local`, the desktop application, private HTML snapshots and credentials off the server.
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | Read-only calendar and unlock screen |
+| `icon.png` | Home screen icon |
+| `app.webmanifest` | Web app settings |
+| `usage.bin` | Encrypted daily totals, project names and summaries |
+| `atlas-<site-id>.txt` | Site marker checked before automatic uploads. Keep the original filename. |
+
+### 3. Configure the web server
+
+Disable directory listings and prevent script injection. Set `Cache-Control: no-store` for `usage.bin` and serve the manifest as `application/manifest+json`. Only the SFTP client needs read access to the marker file. Keep your computer’s local ports off the public internet.
+
+### 4. Enable automatic uploads
+
+Verify the server’s SSH host key fingerprint and confirm that key-based OpenSSH authentication works from your computer. Use an SFTP account limited to reading and writing the target directory.
+
+Run the following commands from the Token Atlas folder. Replace `0123456789ab` with the 12-character site ID shown in the app. Substitute your own HTTPS address, SSH user and host, and target directory.
 
 ```powershell
 node server.mjs --web-address 0123456789ab https://atlas.example.com/token-atlas/
 node server.mjs --web-sync 0123456789ab user@host:/var/www/token-atlas
 ```
 
-电脑会核对站点标记文件，上传加密的临时文件再重命名为 `usage.bin`。如需停止，执行 `node server.mjs --web-sync 0123456789ab off`。自动上传仅更新数据。升级网站程序时，重新生成网页并替换静态资源。压缩包只保留打包时的版本。
+Token Atlas checks the site marker, uploads the encrypted data under a temporary filename and renames it to `usage.bin`. To stop uploads, run `node server.mjs --web-sync 0123456789ab off` with your own site ID.
 
-若密钥泄露，请先停用上传并撤下服务器中的加密文件。锁定网页无法撤销此前发出的链接和已下载的数据。请妥善备份本机的 `.local` 目录。
+Automatic uploads update only the data. To upgrade the site itself, regenerate the site files and replace the static assets on the server. A ZIP archive contains only the version available when it was created.
 
-## 添加到主屏幕
+**If your key leaks**, stop uploads and remove the encrypted file from the server. Locking the page cannot revoke previously shared links or downloaded copies. Keep a private backup of the `.local` folder on your computer.
 
-- iPhone 在 Safari 点「共享」→「添加到主屏幕」→「作为网页 App 打开」→「添加」。[Apple 使用说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios)
-- Android 在 Chrome 点「更多」→「安装并创建快捷方式」→「安装」。[Chrome 使用说明](https://support.google.com/chrome/answer/9658361?hl=zh-Hans&co=GENIE.Platform%3DAndroid)
+## Add the calendar to your home screen
+
+- **iPhone** — In Safari, tap **Share** → **Add to Home Screen** → **Open as Web App** → **Add**. See the [iPhone User Guide](https://support.apple.com/guide/iphone/iphea86e5236/ios).
+- **Android** — In Chrome, tap **More** → **Add to Home screen** → **Install**. See [Chrome Help](https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid).

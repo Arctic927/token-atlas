@@ -1,22 +1,32 @@
-Token Atlas · Windows x64
+Token Atlas for Windows x64
 
-1. 在运行 Agent 的电脑上安装 Node.js 24 LTS，完整解压文件夹，双击 Token Atlas.exe。
-2. 首次打开时选择 Codex、Claude、DSH NEXT 或 WorkBuddy，再点「自动接入」。
-3. 悬停在顶部图标上可查看应用名。点击彩色图标切换日历，点击灰色图标接入新应用。
-4. 点击日历方块查看当天的项目和用途，点「手动更新」重新读取。
+1. Install Node.js 24 LTS. Extract the entire ZIP to a writable folder.
+2. Open Token Atlas.exe. Use the globe in the upper right to switch between
+   English and Simplified Chinese. Your choice is saved on this computer.
+3. Choose Codex, Claude, DSH NEXT or WorkBuddy and select Connect automatically.
+   Complete a session in the app first if Token Atlas cannot find any records.
+4. Click a colored icon to switch apps or a gray icon to connect another app.
+   Hover over a square for a preview. Click it for the day's project breakdown.
+5. Select Refresh to check for updates now. The calendar also checks for new
+   sessions on startup and while the window is visible.
 
-用量范围
+Privacy and storage
 
-只读取本机保存的用量记录和可见问答。Claude 需要 Claude Code 格式的项目记录。
-普通网页聊天、其他设备和没有计数的请求无法计入。未接入的应用不会读取。
-本版不进行手机同步。请勿分享 .local、离线快照或运行过的程序目录。
+Token Atlas reads local session files for the apps you connect. It does not
+upload conversations. Claude requires Claude Code session records. Online chats,
+other devices and requests without token counts may be missing.
 
-关闭和退出
+Use Manage apps to disconnect an app and clear its usage cache. Original
+sessions stay intact. Keep .local and exported snapshots private.
 
-关窗即退出。再次打开会读取最新记录。右上角「管理接入」可断开某个应用，
-清除对应的本地统计缓存，保留原来的会话文件。
+Troubleshooting
 
-运行环境
-
-应用使用系统的 Microsoft Edge WebView2 运行时。若电脑缺少组件，请从微软官网下载 Evergreen Runtime。
+If the desktop window cannot start, check Node.js and the Microsoft Edge
+WebView2 Evergreen Runtime. Download the runtime from Microsoft if needed.
 https://developer.microsoft.com/microsoft-edge/webview2/
+
+简体中文
+
+点击右上角的地球图标，选择「简体中文」。首次使用时，选择在这台电脑上用过的应用，
+点击「自动接入」。点击彩色图标切换应用，点击灰色图标接入其他应用。
+点击日历方块查看当天详情。升级时请保留 .local 目录，不要公开会话缓存或离线快照。

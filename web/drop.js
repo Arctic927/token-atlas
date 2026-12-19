@@ -1,13 +1,14 @@
 // Call in the drop event itself. Access to DataTransfer.items ends as soon
 // as the handler yields. Only the single explicitly dropped root is used.
 async function droppedSessions(dataTransfer, progress = () => {}) {
+  const t = globalThis.AtlasLocale?.t || ((en,zh) => zh);
   const items = Array.from(dataTransfer?.items || []).filter(item => item.kind === 'file');
-  if (items.length !== 1) throw new Error('请只拖入一个 sessions 文件夹。');
+  if (items.length !== 1) throw new Error(t('Drop a single sessions folder.','请只拖入一个 sessions 文件夹。'));
   let root;
   try { root = items[0].webkitGetAsEntry?.(); } catch {}
-  if (!root) throw new Error('浏览器无法读取拖入的文件夹，请使用文件夹选择按钮。');
+  if (!root) throw new Error(t('This browser cannot read dropped folders. Use the folder picker.','浏览器无法读取拖入的文件夹，请使用文件夹选择按钮。'));
   if (!root.isDirectory || root.name !== 'sessions') {
-    throw new Error('请只拖入 .codex 下的 sessions 文件夹，勿拖入整个 .codex 目录。');
+    throw new Error(t('Drop only the sessions folder inside .codex. Keep the rest of .codex private.','请只拖入 .codex 下的 sessions 文件夹，勿拖入整个 .codex 目录。'));
   }
 
   const files = [], paths = [];
@@ -44,8 +45,8 @@ async function droppedSessions(dataTransfer, progress = () => {}) {
   try { await visit(root,'sessions/'); }
   catch (error) {
     if (error?.name === 'AbortError') throw error;
-    throw new Error('无法读取拖入的会话，请检查文件夹权限，或改用单独的会话文件。');
+    throw new Error(t('Could not read these sessions. Check folder permissions or import individual session files.','无法读取拖入的会话，请检查文件夹权限，或改用单独的会话文件。'));
   }
-  if (!files.length) throw new Error('sessions 文件夹中没有可读取的 Codex 会话。');
+  if (!files.length) throw new Error(t('No readable Codex sessions in this folder.','sessions 文件夹中没有可读取的 Codex 会话。'));
   return {files,paths};
 }

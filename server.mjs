@@ -36,14 +36,15 @@ function agentIcons() {
   }
   return rules.join('\n');
 }
+const calendarScript = ['project-locale.js','locale.js','app.js'].map(asset).join('\n;\n');
 const template = offline => asset('index.html')
   .replace('<!-- MOBILE -->',offline ? '' : '<link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/app.webmanifest">')
   .replace('/* SHEET */', () => asset('style.css') + (offline ? '' : '\n' + asset('connections.css')))
-  .replace('/* SCRIPT */', () => asset('app.js') + (offline ? '' : '\n;\n' + asset('connections.js')));
+  .replace('/* SCRIPT */', () => calendarScript + (offline ? '' : '\n;\n' + asset('connections.js')));
 const liveTemplate = localAgents ? asset('index.html')
   .replace('<!-- MOBILE -->','')
   .replace('/* SHEET */',() => asset('style.css') + '\n' + asset('agents.css') + '\n' + agentIcons())
-  .replace('/* SCRIPT */',() => asset('app.js') + '\n;\n' + asset('agents.js')) : template(false);
+  .replace('/* SCRIPT */',() => calendarScript + '\n;\n' + asset('agents.js')) : template(false);
 let offlineTemplate;
 
 const profiles = new Map();
@@ -104,14 +105,18 @@ function view(p, remote = false, snapshot = false) {
     cloud:account.days || {}, ...links.projects(p,remote), errors:local.errors || 0
   };
 }
-function html(state, brief = false) {
+function html(state, brief = false, language = 'en') {
   if (brief) {
     state.redacted = true;
     state.local = Object.fromEntries(Object.entries(state.local).map(([date, projects]) =>
       [date, projects.map(({name, tokens}) => ({name, tokens}))]));
   }
   const data = JSON.stringify(state).replaceAll('<', '\\u003c');
-  const page = state.snapshot ? (offlineTemplate ||= template(true)) : liveTemplate;
+  let page = state.snapshot ? (offlineTemplate ||= template(true)) : liveTemplate;
+  if (state.snapshot) {
+    const lang = language === 'zh-CN' ? 'zh-CN' : 'en';
+    page = page.replace('<html lang="en">','<html lang="' + lang + '" data-export-language="' + lang + '">');
+  }
   return page.replace('/* STATE */', () => data);
 }
 
@@ -254,10 +259,11 @@ async function serve(req,res) {
     if (req.method === 'GET' && /^\/snapshot(?:\?|$)/.test(req.url)) {
       const query = new URL(req.url,url).searchParams;
       if (query.has('source') && query.get('source') !== agents.view().exportId)
-        return respond(res,409,'text/plain','应用或工作区已切换，请重新导出。');
+        return respond(res,409,'text/plain',query.get('lang') === 'zh-CN' ?
+          '应用或工作区已切换，请重新导出。' : 'The app or workspace changed. Export the snapshot again.');
       const state = localSnapshot();
       res.setHeader('Content-Disposition','attachment; filename="Token-Atlas-' + state.agent.id + '-' + state.today + '.html"');
-      return respond(res,200,'text/html',html(state,query.get('brief') === '1'));
+      return respond(res,200,'text/html',html(state,query.get('brief') === '1',query.get('lang')));
     }
     if (req.headers['x-atlas'] !== '1') return deny(res);
     if (req.url === '/api' && ['GET','POST'].includes(req.method)) {
@@ -273,9 +279,10 @@ async function serve(req,res) {
     refresh(current());
     return respond(res,200,'text/html',html(view(current())));
   }
-  if (req.method === 'GET' && ['/snapshot','/snapshot?brief=1'].includes(req.url)) {
+  if (req.method === 'GET' && /^\/snapshot(?:\?|$)/.test(req.url)) {
+    const query = new URL(req.url,url).searchParams;
     res.setHeader('Content-Disposition','attachment; filename="Token-Atlas-' + dayOf(Date.now()) + '.html"');
-    return respond(res,200,'text/html',html(view(current(),false,true),req.url.endsWith('?brief=1')));
+    return respond(res,200,'text/html',html(view(current(),false,true),query.get('brief') === '1',query.get('lang')));
   }
   if (req.headers['x-atlas'] !== '1') return deny(res);
   if (req.url === '/api' && ['GET','POST'].includes(req.method)) {
@@ -295,42 +302,42 @@ function launch() {
     ? ['rundll32.exe', ['url.dll,FileProtocolHandler', url + '/']]
     : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url + '/']];
   const browser = spawn(app, args, { detached: true, stdio: 'ignore', windowsHide: true });
-  browser.on('error', () => console.error('请在浏览器中打开 ' + url));
+  browser.on('error', () => console.error('Open this address in your browser ' + url));
   browser.unref();
 }
 
 if (flags.has('--web-address')) {
   const [, , ,id,address] = process.argv;
   setSiteAddress(id,address);
-  console.log('已设置个人网页地址。');
+  console.log('Personal site address saved.');
 } else if (flags.has('--web-sync')) {
   const [id,target] = process.argv.slice(3);
   try {
     if (!id || !target || process.argv.length !== 5) throw new Error('usage');
     configure(id,target === 'off' ? null : target);
-    console.log(target === 'off' ? '已关闭网站同步。' : '已设置加密数据同步。在 Token Atlas 中查看上传状态。');
+    console.log(target === 'off' ? 'Site sync disabled.' : 'Encrypted sync configured. Check upload status in Token Atlas.');
   } catch {
-    console.error('请核对站点编号和目标目录。格式为 node server.mjs --web-sync 站点编号 user@host:/var/www/atlas');
+    console.error('Check the site ID and destination. Run node server.mjs --web-sync SITE_ID user@host:/var/www/atlas');
     process.exitCode = 1;
   }
 } else if (flags.has('--web')) {
   const p = current();
   const fresh = await syncAccount(p.id);
-  if (!fresh.key || fresh.key !== p.account.key || fresh.status !== 'online') throw new Error('请先打开应用并同步账号。');
+  if (!fresh.key || fresh.key !== p.account.key || fresh.status !== 'online') throw new Error('Open classic mode and sync your account first.');
   p.account = fresh;
   readBinding(p);
   if (p.scope) p.local = await scan(p.scope);
   const site = exportSite(p,view(p,true,true));
-  console.log('已生成加密静态网页，目录为 ' + site.folder);
+  console.log('Encrypted site saved to ' + site.folder);
 } else if (flags.has('--bind')) {
   const a = await syncAccount();
-  if (!a.key || !bindCurrentThread(a.key)) throw new Error('无法将本次 Codex 会话关联到当前登录账号。');
-  console.log('本机会话已关联。');
+  if (!a.key || !bindCurrentThread(a.key)) throw new Error('Could not link this Codex session to the current account.');
+  console.log('Local session linked.');
 } else if (flags.has('--snapshot')) {
   const p = agents ? null : current();
   if (p?.scope) p.local = await scan(p.scope);
   writeFileSync(join(root,'Token Atlas.private.html'),html(agents ? localSnapshot() : view(p,false,true)),{mode:0o600});
-  console.log('已生成离线快照。');
+  console.log('Offline snapshot saved.');
 } else {
   const openBrowser = !desktop && flags.has('--open');
   const server = http.createServer((req,res) => {
@@ -347,7 +354,7 @@ if (flags.has('--web-address')) {
         if (await health.text() === 'token-atlas') { launch(); return; }
       } catch {}
     }
-    console.error('无法启动，端口可能被占用。', error.code);
+    console.error('Could not start Token Atlas. The port may already be in use.', error.code);
     process.exitCode = 1;
   });
   server.listen(port, '127.0.0.1', () => {

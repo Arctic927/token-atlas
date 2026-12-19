@@ -1,5 +1,9 @@
 (() => {
   'use strict';
+  const t = window.AtlasLocale?.t || ((en,zh) => zh);
+  // Only the lock card is visible until a source has been opened.
+  const picker = document.getElementById('language-picker');
+  if (picker) document.getElementById('mirror-title').before(picker);
   const site = new URL('./', location.href);
   const storageID = 'token-atlas:' + site.pathname;
   let initial = location.hash;
@@ -36,6 +40,7 @@
   window.atlasFolder = directory;
 
   function enter(view) {
+    if (picker) document.getElementById('status').before(picker);
     document.getElementById('mirror-lock').remove();
     document.body.classList.remove('mirror-locked');
     document.getElementById('state').textContent = JSON.stringify(view);
@@ -65,15 +70,15 @@
   }
 
   function describeMirrorFailure(error) {
-    if (!navigator.onLine) return '网络已断开，请联网后重试。';
-    if (error.name === 'TimeoutError' || error.name === 'AbortError') return '连接超时，请检查网络后重试。';
-    if (error.status === 401 || error.status === 403) return '网站拒绝访问，请检查数据文件的读取权限。';
-    if (error.status === 404) return '网站缺少用量文件，请从电脑重新上传。';
-    if (error.status === 429) return '请求过于频繁，请稍后重试。';
-    if (error.status >= 500) return '网站暂时不可用，请稍后重试。';
-    if (error.message === 'payload' || error instanceof SyntaxError) return '用量文件不完整，请从电脑重新上传。';
-    if (error.name === 'OperationError') return '无法解锁，请使用最新的个人链接或密钥。';
-    return '暂时无法连接网站，请检查网络和网站地址。';
+    if (!navigator.onLine) return t('You are offline. Reconnect and try again.','网络已断开，请联网后重试。');
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') return t('Connection timed out. Check your network and try again.','连接超时，请检查网络后重试。');
+    if (error.status === 401 || error.status === 403) return t('Access denied. Check read permissions for the usage file.','网站拒绝访问，请检查数据文件的读取权限。');
+    if (error.status === 404) return t('The usage file is missing. Upload it again from your computer.','网站缺少用量文件，请从电脑重新上传。');
+    if (error.status === 429) return t('Too many requests. Try again later.','请求过于频繁，请稍后重试。');
+    if (error.status >= 500) return t('The site is temporarily unavailable. Try again later.','网站暂时不可用，请稍后重试。');
+    if (error.message === 'payload' || error instanceof SyntaxError) return t('The usage file is incomplete. Upload it again from your computer.','用量文件不完整，请从电脑重新上传。');
+    if (error.name === 'OperationError') return t('Could not unlock this calendar. Use the latest private link or key.','无法解锁，请使用最新的个人链接或密钥。');
+    return t('Could not reach the site. Check the address and your connection.','暂时无法连接网站，请检查网络和网站地址。');
   }
 
   function forget() {
@@ -116,13 +121,13 @@
     if (closing || unlocked || button.disabled) return;
     const value = extract(input.value.trim());
     if (!value) {
-      message.textContent = '请粘贴这个日历的完整个人链接或密钥。';
+      message.textContent = t('Paste the full private link or key for this calendar.','请粘贴这个日历的完整个人链接或密钥。');
       input.focus();
       return;
     }
     button.disabled = true;
-    button.textContent = '正在读取';
-    message.textContent = '正在打开日历…';
+    button.textContent = t('Reading…','正在读取');
+    message.textContent = t('Opening calendar…','正在打开日历…');
     let view;
     try {
       const encoded = value.replaceAll('-','+').replaceAll('_','/');
@@ -135,11 +140,11 @@
       key = null;
       if (closing) return;
       button.disabled = false;
-      button.textContent = '重新打开';
+      button.textContent = t('Try again','重新打开');
       if (e.name === 'OperationError' || e.message === 'format') {
         if (saved && saved === remembered()) forget();
         saved = '';
-        message.textContent = '无法解锁，请使用最新的个人链接或密钥。';
+        message.textContent = t('Could not unlock this calendar. Use the latest private link or key.','无法解锁，请使用最新的个人链接或密钥。');
         input.value = '';
       } else {
         message.textContent = describeMirrorFailure(e);
@@ -158,7 +163,7 @@
   }
 
   if (!window.isSecureContext || !crypto.subtle || !['http:','https:'].includes(location.protocol)) {
-    message.textContent = '请使用支持安全连接的浏览器打开日历的 HTTPS 地址。';
+    message.textContent = t('Open this calendar over HTTPS in a secure browser.','请使用支持安全连接的浏览器打开日历的 HTTPS 地址。');
     input.disabled = button.disabled = remember.disabled = true;
     return;
   }
@@ -174,7 +179,7 @@
       unlock();
     } else {
       saved = '';
-      message.textContent = '已收到个人链接，确认在此设备上打开日历。';
+      message.textContent = t('Private link received. Confirm to open the calendar on this device.','已收到个人链接，确认在此设备上打开日历。');
     }
   } else void directory.restore();
 

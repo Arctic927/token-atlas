@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Token Atlas">
   <meta name="referrer" content="no-referrer">
-  <title>Token Atlas · Codex 用量</title>
+  <title>Token Atlas</title>
   <!-- MOBILE -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b60ee'/%3E%3Cpath stroke='white' stroke-width='4' d='M8 24v-7m8 7V12m8 12V7'/%3E%3C/svg%3E">
   <style>/* SHEET */</style>
@@ -42,87 +42,95 @@
         Token Atlas
       </div>
       <div class="tools">
-        <button id="status" class="icon status" aria-label="同步状态与统计说明"><svg><use href="#info"/></svg><span></span></button>
-        <button id="close-file" hidden>关闭文件</button>
-        <button id="sync" title="手动更新" aria-label="手动更新" hidden>
+        <label id="language-picker" title="Language / 语言">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg>
+          <span aria-hidden="true">EN</span>
+          <select id="language" aria-label="Language / 语言">
+            <option lang="en" value="en">English</option>
+            <option lang="zh-CN" value="zh-CN">简体中文</option>
+          </select>
+        </label>
+        <button id="status" class="icon status" aria-label="Refresh status and usage details" data-zh-aria-label="同步状态与统计说明"><svg><use href="#info"/></svg><span></span></button>
+        <button id="close-file" hidden><span data-zh="关闭文件">Close file</span></button>
+        <button id="sync" title="Refresh" data-zh-title="手动更新" aria-label="Refresh" data-zh-aria-label="手动更新" hidden>
           <svg aria-hidden="true"><use href="#refresh"/></svg>
-          <span id="sync-label" aria-hidden="true">手动更新</span>
-          <span id="sync-short" aria-hidden="true">更新</span>
+          <span id="sync-label" aria-hidden="true" data-zh="手动更新">Refresh</span>
+          <span id="sync-short" aria-hidden="true" data-zh="更新">Refresh</span>
         </button>
-        <button class="icon" id="export" title="下载离线快照" aria-label="下载离线快照"><svg><use href="#download"/></svg></button>
+        <button class="icon" id="export" title="Download snapshot" data-zh-title="下载离线快照" aria-label="Download snapshot" data-zh-aria-label="下载离线快照"><svg><use href="#download"/></svg></button>
         <span class="separator" id="profile-separator"></span>
-        <button id="profile" aria-label="账号与设备" aria-haspopup="dialog"><span id="avatar"></span><span id="plan"></span><svg class="down"><use href="#chevron"/></svg></button>
+        <button id="profile" aria-label="Accounts and devices" data-zh-aria-label="账号与设备" aria-haspopup="dialog"><span id="avatar"></span><span id="plan"></span><svg class="down"><use href="#chevron"/></svg></button>
       </div>
     </div>
   </header>
   <main class="wrap">
     <div id="sync-error" hidden>
       <span id="sync-reason" role="alert"></span>
-      <button id="retry">重试</button>
+      <button id="retry"><span data-zh="重试">Retry</span></button>
     </div>
     <div id="sync-feedback" role="status" aria-live="polite" aria-atomic="true">
       <svg aria-hidden="true"><use href="#done"/></svg>
       <span id="sync-result"></span>
     </div>
     <div class="heading">
-      <h1>用量概览</h1>
+      <h1><span data-zh="用量概览">Usage overview</span></h1>
       <div class="range">
         <div class="pager">
-          <button id="older" class="icon" aria-label="往前一段时间"><svg class="back"><use href="#chevron"/></svg></button>
-          <button id="dates" title="返回当前时间段"></button>
-          <button id="newer" class="icon" aria-label="往后一段时间"><svg><use href="#chevron"/></svg></button>
+          <button id="older" class="icon" aria-label="Previous period" data-zh-aria-label="往前一段时间"><svg class="back"><use href="#chevron"/></svg></button>
+          <button id="dates" title="Return to current period" data-zh-title="返回当前时间段"></button>
+          <button id="newer" class="icon" aria-label="Next period" data-zh-aria-label="往后一段时间"><svg><use href="#chevron"/></svg></button>
         </div>
       </div>
     </div>
-    <section class="stats" aria-label="区间统计">
+    <section class="stats" aria-label="Usage for the selected period" data-zh-aria-label="区间统计">
       <article class="card metric">
-        <h2><svg><use href="#tokens"/></svg>Token 总用量</h2>
+        <h2><svg><use href="#tokens"/></svg><span data-zh="Token 总用量">Total tokens</span></h2>
         <div class="stat-body"><div id="sum" class="number"></div><div id="trend" class="chart"></div></div>
       </article>
       <article class="card metric">
-        <h2><svg><use href="#active"/></svg>活跃天数</h2>
+        <h2><svg><use href="#active"/></svg><span data-zh="活跃天数">Active days</span></h2>
         <div class="stat-body"><div id="days" class="number"></div><div id="bars" class="chart"></div></div>
       </article>
       <article class="card metric">
-        <h2><svg><use href="#peak"/></svg>单日峰值</h2>
-        <div class="stat-body"><div id="max" class="number"></div><button id="peak-day" title="查看峰值当天"><span></span><svg><use href="#chevron"/></svg></button></div>
+        <h2><svg><use href="#peak"/></svg><span data-zh="单日峰值">Peak day</span></h2>
+        <div class="stat-body"><div id="max" class="number"></div><button id="peak-day" title="View peak day" data-zh-title="查看峰值当天"><span></span><svg><use href="#chevron"/></svg></button></div>
       </article>
     </section>
     <div class="card board">
       <section class="heat">
         <div class="section-top">
           <div class="heat-title">
-            <h2>每日用量</h2>
+            <h2><span data-zh="每日用量">Daily usage</span></h2>
             <label class="period">
               <svg><use href="#calendar"/></svg>
-              <select id="weeks" aria-label="时间跨度">
-                <option value="8">近 8 周</option>
-                <option value="12" selected>近 12 周</option>
-                <option value="26">近半年</option>
-                <option value="52">近一年</option>
+              <select id="weeks" aria-label="Date range" data-zh-aria-label="时间跨度">
+                <option value="8" data-zh="近 8 周">Last 8 weeks</option>
+                <option value="12" selected data-zh="近 12 周">Last 12 weeks</option>
+                <option value="26" data-zh="近半年">Last 6 months</option>
+                <option value="52" data-zh="近一年">Last year</option>
               </select>
               <svg class="down"><use href="#chevron"/></svg>
             </label>
           </div>
-          <div class="legend" aria-label="颜色越深，用量越高">低 <span id="swatches"></span> 高</div>
+          <div class="legend" aria-label="Darker blue indicates higher usage" data-zh-aria-label="颜色越深，用量越高"><span data-zh="低">Low</span> <span id="swatches"></span> <span data-zh="高">High</span></div>
         </div>
-        <div id="calendar-grid" role="group" aria-label="用量热力图，用方向键选择日期"></div>
+        <div id="calendar-grid" role="group" aria-label="Daily usage. Use the arrow keys to select a date." data-zh-aria-label="用量热力图，用方向键选择日期"></div>
       </section>
       <div id="detail-slot">
-        <section id="detail" aria-label="当日明细">
+        <section id="detail" aria-label="Daily details" data-zh-aria-label="当日明细">
           <div class="section-top">
             <div class="selected"><h2 id="date"></h2><span id="weekday"></span></div>
             <div class="day-nav">
-              <button class="icon" id="prev" aria-label="前一天"><svg class="back"><use href="#chevron"/></svg></button>
-              <button class="icon" id="next" aria-label="后一天"><svg><use href="#chevron"/></svg></button>
-              <button class="icon" id="close-sheet" aria-label="收起明细"><svg><use href="#close"/></svg></button>
+              <button class="icon" id="prev" aria-label="Previous day" data-zh-aria-label="前一天"><svg class="back"><use href="#chevron"/></svg></button>
+              <button class="icon" id="next" aria-label="Next day" data-zh-aria-label="后一天"><svg><use href="#chevron"/></svg></button>
+              <button class="icon" id="close-sheet" aria-label="Close details" data-zh-aria-label="收起明细"><svg><use href="#close"/></svg></button>
             </div>
           </div>
           <div aria-live="polite" aria-atomic="true">
             <button id="count" class="number" aria-haspopup="dialog"></button>
           </div>
           <div class="distribution">
-            <h3>Token 使用概况</h3>
+            <h3><span data-zh="Token 使用概况">Usage breakdown</span></h3>
             <div id="projects"></div>
             <button id="all-projects"></button>
           </div>
@@ -137,7 +145,7 @@
   <dialog id="dialog" aria-labelledby="dialog-title">
     <div class="section-top">
       <h2 id="dialog-title"></h2>
-      <button class="icon" id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button>
+      <button class="icon" id="dismiss" aria-label="Close" data-zh-aria-label="关闭"><svg><use href="#close"/></svg></button>
     </div>
     <div id="dialog-body"></div>
   </dialog>

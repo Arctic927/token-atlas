@@ -23,7 +23,11 @@ constexpr COLORREF Surface = RGB(244,246,250);
 HWND window;
 HICON icon;
 UINT taskbarCreated;
-wstring base, address, profile;
+wstring base, address, profile, languageFile;
+bool chinese = false;
+const wchar_t* ui(const wchar_t* en, const wchar_t* zh) {
+    return chinese ? zh : en;
+}
 bool ready, background, tray, pendingPhone, loading, failed;
 ULONGLONG started;
 unsigned generation;
@@ -106,16 +110,16 @@ bool addTray() {
     item.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP;
     item.uCallbackMessage=Tray;
     item.hIcon=icon;
-    wcscpy_s(item.szTip,L"Token Atlas · 后台同步中");
+    wcscpy_s(item.szTip,ui(L"Token Atlas · Syncing in the background",L"Token Atlas · 后台同步中"));
     tray=Shell_NotifyIconW(NIM_ADD,&item)!=FALSE;
     return tray;
 }
 void trayMenu() {
     HMENU menu=CreatePopupMenu();
-    AppendMenuW(menu,MF_STRING,Open,L"打开 Token Atlas");
-    AppendMenuW(menu,MF_STRING,Phone,L"手机扫码访问");
+    AppendMenuW(menu,MF_STRING,Open,ui(L"Open Token Atlas",L"打开 Token Atlas"));
+    AppendMenuW(menu,MF_STRING,Phone,ui(L"Show phone QR code",L"手机扫码访问"));
     AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
-    AppendMenuW(menu,MF_STRING,Quit,L"退出并停止同步");
+    AppendMenuW(menu,MF_STRING,Quit,ui(L"Quit and stop syncing",L"退出并停止同步"));
     SetMenuDefaultItem(menu,Open,FALSE);
     POINT pt;
     GetCursorPos(&pt);
@@ -162,7 +166,7 @@ void navigate() {
     if (!view || !ready) return;
     auto target=address + (pendingPhone ? L"#desktop-phone" : L"#desktop");
     pendingPhone=false;
-    if (FAILED(view->Navigate(target.c_str()))) fail(L"无法打开本机日历，请重新启动 Token Atlas。");
+    if (FAILED(view->Navigate(target.c_str()))) fail(ui(L"Could not open the local calendar. Restart Token Atlas.",L"无法打开本机日历，请重新启动 Token Atlas。"));
 }
 bool configureView(ICoreWebView2Controller* ctrl) {
     controller=ctrl;
@@ -197,6 +201,23 @@ bool configureView(ICoreWebView2Controller* ctrl) {
         [](ICoreWebView2*,ICoreWebView2NewWindowRequestedEventArgs* args)->HRESULT {
             return args->put_Handled(TRUE);
         }).Get(),&token))) return false;
+    // Mirror only the language flag so native startup errors use the same
+    // language even when WebView2 or Node cannot start on the next launch.
+    view->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
+        [](ICoreWebView2* page, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
+            return page->ExecuteScript(L"document.documentElement.lang === 'zh-CN'",
+                Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
+                [](HRESULT status,LPCWSTR result) -> HRESULT {
+                    if (SUCCEEDED(status) && result && (!wcscmp(result,L"true") || !wcscmp(result,L"false"))) {
+                        const bool updated = !wcscmp(result,L"true");
+                        if (chinese != updated) {
+                            chinese=updated;
+                            WritePrivateProfileStringW(L"UI",L"Chinese",chinese ? L"1" : L"0",languageFile.c_str());
+                        }
+                    }
+                    return S_OK;
+                }).Get());
+        }).Get(),&token);
     resize();
     navigate();
     return true;
@@ -211,7 +232,7 @@ void createView() {
         [id](HRESULT result,ICoreWebView2Environment* env)->HRESULT {
             if (generation!=id) return S_OK;
             if (FAILED(result) || !env) {
-                fail(L"请安装或修复 Microsoft Edge WebView2 运行时，并确认本机用户目录可写。");
+                fail(ui(L"Install or repair the Microsoft Edge WebView2 Runtime and check that your user folder is writable.",L"请安装或修复 Microsoft Edge WebView2 运行时，并确认本机用户目录可写。"));
                 return S_OK;
             }
             const auto status=env->CreateCoreWebView2Controller(window,
@@ -223,13 +244,13 @@ void createView() {
                     }
                     loading=false;
                     if (FAILED(result) || !ctrl || !configureView(ctrl))
-                        fail(L"无法创建日历界面，请检查 WebView2 运行时。");
+                        fail(ui(L"Could not display the calendar. Check your WebView2 Runtime installation.",L"无法创建日历界面，请检查 WebView2 运行时。"));
                     return S_OK;
                 }).Get());
-            if (FAILED(status)) fail(L"无法初始化日历窗口，请重新启动。");
+            if (FAILED(status)) fail(ui(L"Could not initialize the calendar window. Restart Token Atlas.",L"无法初始化日历窗口，请重新启动。"));
             return S_OK;
         }).Get());
-    if (FAILED(envResult)) fail(L"请先安装 Microsoft Edge WebView2 Evergreen 运行时，再打开 Token Atlas。");
+    if (FAILED(envResult)) fail(ui(L"Install the Microsoft Edge WebView2 Evergreen Runtime, then open Token Atlas again.",L"请先安装 Microsoft Edge WebView2 Evergreen 运行时，再打开 Token Atlas。"));
 }
 void show(bool phone) {
     pendingPhone|=phone;
@@ -242,12 +263,12 @@ void show(bool phone) {
 void pollService() {
     if (failed) return;
     if (WaitForSingleObject(server.value,0)!=WAIT_TIMEOUT) {
-        fail(ready ? L"本机同步服务已停止，请重新打开 Token Atlas。" :
-            L"本机服务启动失败。请确认已完整解压、Node.js 版本可用，且端口未被其他程序或旧版 Token Atlas 占用。");
+        fail(ready ? ui(L"The local service stopped. Reopen Token Atlas.",L"本机同步服务已停止，请重新打开 Token Atlas。") :
+            ui(L"Could not start the local service. Extract all files, check your Node.js version and make sure the port is free.",L"本机服务启动失败。请确认已完整解压、Node.js 版本可用，且端口未被其他程序或旧版 Token Atlas 占用。"));
         return;
     }
     if (!ready && GetTickCount64()-started>30000) {
-        fail(L"本机服务启动超时，请检查本机文件和 Node.js 环境。");
+        fail(ui(L"The local service timed out. Check the application files and Node.js installation.",L"本机服务启动超时，请检查本机文件和 Node.js 环境。"));
         return;
     }
     // Never navigate to an arbitrary service that occupied the port first.
@@ -367,7 +388,7 @@ int run(HINSTANCE instance,const wchar_t* args) {
     auto port=variable(L"TOKEN_ATLAS_PORT");
     if (port.empty()) port=L"43721";
     if (port.size()>5 || port.find_first_not_of(L"0123456789")!=wstring::npos ||
-        port[0]==L'0' || _wtoi(port.c_str())>65535) return alert(L"请检查 TOKEN_ATLAS_PORT 端口号。");
+        port[0]==L'0' || _wtoi(port.c_str())>65535) return alert(ui(L"Check the port number in TOKEN_ATLAS_PORT.",L"请检查 TOKEN_ATLAS_PORT 端口号。"));
     address=L"http://127.0.0.1:"+port+L"/";
     wstring className=L"TokenAtlas.Desktop."+port;
     Handle instanceLock;
@@ -384,13 +405,21 @@ int run(HINSTANCE instance,const wchar_t* args) {
                 }
                 Sleep(50);
             }
-            return alert(L"已有 Token Atlas 正在启动或退出，请稍后再试。");
+            return alert(ui(L"Token Atlas is starting or closing. Try again in a moment.",L"已有 Token Atlas 正在启动或退出，请稍后再试。"));
         }
     }
+    if (!snapshot) {
+        PWSTR data=nullptr;
+        if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&data))) return alert(ui(L"Could not locate the local app data folder.",L"找不到本机应用数据目录。"));
+        profile=wstring(data)+L"\\Token Atlas\\WebView2\\"+port;
+        CoTaskMemFree(data);
+        languageFile=profile+L"\\atlas-ui.ini";
+        chinese=GetPrivateProfileIntW(L"UI",L"Chinese",0,languageFile.c_str())==1;
+    }
     auto node=findNode();
-    if (node.empty()) return snapshot ? 1 : alert(L"找不到 Node.js，请安装 Node.js 24 LTS 或 22.15 以上的 22 系列版本。");
+    if (node.empty()) return snapshot ? 1 : alert(ui(L"Node.js was not found. Install Node.js 24 LTS or Node.js 22.15 or later in the 22.x series.",L"找不到 Node.js，请安装 Node.js 24 LTS 或 22.15 以上的 22 系列版本。"));
     if (GetFileAttributesW((base+L"\\server.mjs").c_str())==INVALID_FILE_ATTRIBUTES)
-        return snapshot ? 1 : alert(L"请完整解压 Token Atlas，保留同目录中的 server.mjs、lib 和 web 文件。");
+        return snapshot ? 1 : alert(ui(L"Extract the entire ZIP. Keep server.mjs, lib and web next to Token Atlas.exe.",L"请完整解压 Token Atlas，保留同目录中的 server.mjs、lib 和 web 文件。"));
     if (snapshot) {
         if (!startService(node,true)) return 1;
         WaitForSingleObject(server.value,INFINITE);
@@ -398,10 +427,6 @@ int run(HINSTANCE instance,const wchar_t* args) {
         GetExitCodeProcess(server.value,&code);
         return int(code);
     }
-    PWSTR data=nullptr;
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&data))) return alert(L"找不到本机应用数据目录。");
-    profile=wstring(data)+L"\\Token Atlas\\WebView2\\"+port;
-    CoTaskMemFree(data);
     taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
     icon=LoadIconW(instance,MAKEINTRESOURCEW(101));
     WNDCLASSW cls{};
@@ -411,7 +436,7 @@ int run(HINSTANCE instance,const wchar_t* args) {
     cls.hIcon=icon;
     cls.lpszClassName=className.c_str();
     cls.hbrBackground=CreateSolidBrush(Surface);
-    if (!RegisterClassW(&cls)) return alert(L"无法注册应用窗口。");
+    if (!RegisterClassW(&cls)) return alert(ui(L"Could not register the Token Atlas window.",L"无法注册应用窗口。"));
     RECT area;
     SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);
     int dpi=GetDpiForSystem();
@@ -420,9 +445,9 @@ int run(HINSTANCE instance,const wchar_t* args) {
     window=CreateWindowExW(0,className.c_str(),Title,WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
         (area.left+area.right-width)/2,(area.top+area.bottom-height)/2,width,height,
         nullptr,nullptr,instance,nullptr);
-    if (!window) return alert(L"无法创建应用窗口。");
+    if (!window) return alert(ui(L"Could not create the Token Atlas window.",L"无法创建应用窗口。"));
     DwmSetWindowAttribute(window,DWMWA_CAPTION_COLOR,&Surface,sizeof(Surface));
-    if (!startService(node,false)) return alert(L"无法启动 Node.js，请检查安装和文件权限。");
+    if (!startService(node,false)) return alert(ui(L"Could not start Node.js. Check the installation and file permissions.",L"无法启动 Node.js，请检查安装和文件权限。"));
     started=GetTickCount64();
     SetTimer(window,1,40,nullptr);
     show(phone);

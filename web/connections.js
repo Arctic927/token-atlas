@@ -1,5 +1,7 @@
 (() => {
   if (state.snapshot) return;
+  const locale = window.AtlasLocale;
+  const t = locale?.t || ((en,zh) => zh);
   const build = (tag, content, cls) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -29,17 +31,17 @@
     return svg;
   };
   const errors = {
-    changed:'当前账号已切换，请关闭后重试。', busy:'账号正在同步，稍后再试。',
-    account:'两台电脑登录的账号或工作区不同，请先切换账号。',
-    revoked:'配对已失效，请在主机上重新生成链接。', cli:'未找到 Codex CLI。',
-    self:'请把链接粘贴到另一台电脑上。', address:'该网络已断开，请重新选择。',
-    binding:'请先关联这个账号的本机会话。', certificate:'共享证书已失效，请重新开启共享。',
-    invite:'请粘贴主机生成的完整电脑配对链接。', offline:'无法连接本机服务，请重新打开 Token Atlas。',
-    thread:'未找到这条会话的归属，请使用本机最近的 Codex 会话 ID。',
-    conflict:'这条会话已归属于另一个账号，请检查账号和工作区。',
-    sync:'请等账号和项目同步完成后重试。',
-    webAddress:'请输入你自己的 HTTPS 站点目录地址，去掉参数和片段。',
-    invalid:'未能完成操作，请检查主机、网络和配对信息。'
+    changed:t('The account changed. Close this window and try again.','当前账号已切换，请关闭后重试。'), busy:t('This account is syncing. Try again in a moment.','账号正在同步，稍后再试。'),
+    account:t('Use the same account and workspace on both computers.','两台电脑登录的账号或工作区不同，请先切换账号。'),
+    revoked:t('Pairing expired. Create a new link on the host computer.','配对已失效，请在主机上重新生成链接。'), cli:t('Codex CLI was not found.','未找到 Codex CLI。'),
+    self:t('Paste the link on the other computer.','请把链接粘贴到另一台电脑上。'), address:t('This network disconnected. Select another network.','该网络已断开，请重新选择。'),
+    binding:t('Link local sessions to this account first.','请先关联这个账号的本机会话。'), certificate:t('The sharing certificate expired. Restart sharing.','共享证书已失效，请重新开启共享。'),
+    invite:t('Paste the full computer pairing link from the host.','请粘贴主机生成的完整电脑配对链接。'), offline:t('Could not reach the local service. Reopen Token Atlas.','无法连接本机服务，请重新打开 Token Atlas。'),
+    thread:t('Could not identify this session. Use a recent Codex session ID from this computer.','未找到这条会话的归属，请使用本机最近的 Codex 会话 ID。'),
+    conflict:t('This session belongs to another account. Check the account and workspace.','这条会话已归属于另一个账号，请检查账号和工作区。'),
+    sync:t('Try again after account and project syncing finishes.','请等账号和项目同步完成后重试。'),
+    webAddress:t('Enter your HTTPS site directory without a query string or fragment.','请输入你自己的 HTTPS 站点目录地址，去掉参数和片段。'),
+    invalid:t('Could not complete the request. Check the host, network and pairing details.','未能完成操作，请检查主机、网络和配对信息。')
   };
   let profile, epoch = 0, timer, cleanup;
   const post = async (action,data = {}) => {
@@ -88,9 +90,9 @@
     heading.id = 'connections-title';
     const close = button('',() => dialog.close(),'icon');
     close.append(symbol('close'));
-    close.setAttribute('aria-label','关闭');
+    close.setAttribute('aria-label',t('Close','关闭'));
     top.append(heading,close);
-    if (back) top.prepend(button('返回',back,'accent'));
+    if (back) top.prepend(button(t('Back','返回'),back,'accent'));
     dialog.replaceChildren(top);
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
@@ -122,9 +124,9 @@
     dialog.append(button(title,fn,'action danger'));
   };
   const choose = async id => { await post('select',{id}); location.reload(); };
-  const display = p => p.label || 'Codex';
+  const display = p => locale?.message(p.label) || p.label || 'Codex';
   async function menu() {
-    const version = screen(state.remote ? '切换账号' : '账号与设备');
+    const version = screen(state.remote ? t('Switch account','切换账号') : t('Accounts and devices','账号与设备'));
     try {
       const {profiles,id,sharing:s} = await post('list');
       if (version !== epoch || !dialog.open) return;
@@ -133,7 +135,9 @@
         const current = id === p.id;
         const item = row(accounts,'user',display(p),() => current ? dialog.close() : choose(p.id),current ? 'check' : null);
         if (!state.remote && !current && p.id !== 'default') {
-          item.append(button('移除',() => confirmAction('移除账号','将退出 ' + display(p) + '，并取消它在这台电脑上的设备配对。',async () => {
+          item.append(button(t('Remove','移除'),() => confirmAction(t('Remove account','移除账号'),t(
+            'Sign out of ' + display(p) + ' and cancel its pairings on this computer?',
+            '将退出 ' + display(p) + '，并取消它在这台电脑上的设备配对。'),async () => {
             await post('remove',{id:p.id});
             await menu();
           },menu),'warn remove'));
@@ -141,62 +145,64 @@
       }
       if (state.remote) return;
       const sharing = group();
-      if (!s.bound && s.available) row(sharing,'link','关联本机会话',bind);
-      row(sharing,'phone','手机扫码访问',() => sitePanel(true));
-      row(sharing,'link','自托管网页',sitePanel);
-      row(sharing,'wifi','局域网配对',() => prepare(s));
-      if (s.enabled || s.failed || s.connected || s.devices.length || s.manual) row(sharing,'wifi','管理设备',devices);
-      row(group(),'info','同步与统计说明',() => { dialog.close(); window.showAccountInfo(); });
+      if (!s.bound && s.available) row(sharing,'link',t('Link local sessions','关联本机会话'),bind);
+      row(sharing,'phone',t('Open on phone','手机扫码访问'),() => sitePanel(true));
+      row(sharing,'link',t('Self-hosted site','自托管网页'),sitePanel);
+      row(sharing,'wifi',t('Local pairing','局域网配对'),() => prepare(s));
+      if (s.enabled || s.failed || s.connected || s.devices.length || s.manual) row(sharing,'wifi',t('Manage devices','管理设备'),devices);
+      row(group(),'info',t('Sync and usage details','同步与统计说明'),() => { dialog.close(); window.showAccountInfo(); });
     } catch (e) { if (version === epoch) notice(e); }
   }
   async function sitePanel(openQR = false) {
-    const version = screen(openQR ? '手机扫码访问' : '自托管网页',menu);
+    const version = screen(openQR ? t('Open on phone','手机扫码访问') : t('Self-hosted site','自托管网页'),menu);
     let site;
     try { ({site} = await post('site')); }
     catch (e) { if (epoch === version && dialog.open) notice(e); return; }
     if (epoch !== version || !dialog.open) return;
     if (!site) {
-      say('将当前账号的用量和项目概况加密，生成手机可读的静态网页。上传到自己的 HTTPS 站点后，电脑关机也能查看最近一次数据。');
-      dialog.append(button('在本机生成网页',async () => {
+      say(t('Create a static site with encrypted usage and project summaries for this account. Host it on your own HTTPS server to view the latest upload on your phone, even when your computer is off.','将当前账号的用量和项目概况加密，生成手机可读的静态网页。上传到自己的 HTTPS 站点后，电脑关机也能查看最近一次数据。'));
+      dialog.append(button(t('Create site files','在本机生成网页'),async () => {
         await post('exportSite');
         if (epoch === version) await sitePanel();
       }));
       return;
     }
-    if (!site.address) say('将应用目录中「' + site.folder + '」内的文件上传到专用 HTTPS 站点。密钥单独保留在这台电脑。');
+    if (!site.address) say(t(
+      'Upload the files in “' + site.folder + '” from the application folder to a dedicated HTTPS site. Keep the key on this computer.',
+      '将应用目录中「' + site.folder + '」内的文件上传到专用 HTTPS 站点。密钥单独保留在这台电脑。'));
     const field = build('input');
     field.type = 'url';
     field.value = site.address || '';
     field.autocomplete = 'off';
-    field.placeholder = 'https://你的域名/atlas/';
-    field.setAttribute('aria-label','网页地址');
+    field.placeholder = t('https://example.com/atlas/','https://你的域名/atlas/');
+    field.setAttribute('aria-label',t('Site address','网页地址'));
     field.spellcheck = false;
     const makeLink = async () => {
       if (!field.value.trim()) throw new Error('webAddress');
       const result = await post('access',{link:field.value.trim()});
       if (epoch !== version || !dialog.open) return;
-      screen('用手机扫码',sitePanel);
+      screen(t('Scan with your phone','用手机扫码'),sitePanel);
       const qr = build('img',null,'qr');
       qr.src = result.qr;
-      qr.alt = '个人网页访问二维码';
+      qr.alt = t('QR code for your private calendar','个人网页访问二维码');
       dialog.append(qr);
-      say('二维码和个人链接含有解密密钥，请勿转发或截图分享。');
-      say('手机扫码后点「打开日历」。仅在自己的设备上勾选记住密钥。');
-      dialog.append(copy(result.link,'复制个人链接'));
+      say(t('The QR code and link contain your decryption key. Keep both private and avoid sharing screenshots.','二维码和个人链接含有解密密钥，请勿转发或截图分享。'));
+      say(t('Scan the code and tap Open calendar. Only save the key on your own devices.','手机扫码后点「打开日历」。仅在自己的设备上勾选记住密钥。'));
+      dialog.append(copy(result.link,t('Copy private link','复制个人链接')));
     };
     if (openQR && site.address) {
       try { await makeLink(); }
       catch (e) { if (epoch === version && dialog.open) notice(e); }
       return;
     }
-    dialog.append(field,button('生成个人二维码',makeLink));
+    dialog.append(field,button(t('Create private QR code','生成个人二维码'),makeLink));
     const actions = group();
-    row(actions,'link','复制解锁密钥',async () => {
+    row(actions,'link',t('Copy unlock key','复制解锁密钥'),async () => {
       const result = await post('access');
       if (epoch !== version) return;
       try {
         await navigator.clipboard.writeText(result.key);
-        actions.querySelector('.row span').textContent = '已复制，请勿分享';
+        actions.querySelector('.row span').textContent = t('Key copied. Keep it private.','已复制，请勿分享');
       } catch {
         const key = build('textarea');
         key.readOnly = true;
@@ -205,34 +211,36 @@
         key.select();
       }
     },null);
-    row(actions,'pc','更新本机网页文件',async () => {
+    row(actions,'pc',t('Update local site files','更新本机网页文件'),async () => {
       await post('exportSite');
-      if (epoch === version) say(site.auto ? '已更新本机文件，等待自动同步。' : '已更新本机文件。请将 usage.bin 替换到服务器。');
+      if (epoch === version) say(site.auto ? t('Local files updated. Waiting for automatic sync.','已更新本机文件，等待自动同步。') : t('Local files updated. Replace usage.bin on your server.','已更新本机文件。请将 usage.bin 替换到服务器。'));
     },null);
     if (site.auto) {
-      say(site.message || (site.updated ?
-        '最近上传于 ' + new Date(site.updated).toLocaleString('zh-CN') : '等待首次上传。'));
-      dialog.append(button('停止自动上传',async () => {
+      say((site.message && (locale?.message(site.message) || site.message)) || (site.updated ?
+        t('Last upload · ','最近上传于 ') + new Date(site.updated).toLocaleString(locale?.locale || 'zh-CN') : t('Waiting for the first upload.','等待首次上传。')));
+      dialog.append(button(t('Stop automatic uploads','停止自动上传'),async () => {
         await post('stopSite');
         await sitePanel();
       },'action secondary'));
     } else {
       const help = build('details');
-      help.append(build('summary','如何自动更新？'),build('p','请先上传所有站点文件，并在电脑上配置 SFTP 密钥登录。将命令中的主机和目录改成自己的，再从应用目录运行。'),
+      help.append(build('summary',t('How do I enable automatic updates?','如何自动更新？')),build('p',t('Upload all site files and set up key-based SFTP access on this computer. Replace the host and directory below, then run the command from the application folder.','请先上传所有站点文件，并在电脑上配置 SFTP 密钥登录。将命令中的主机和目录改成自己的，再从应用目录运行。')),
         build('code','node server.mjs --web-sync ' + site.id + ' user@host:/var/www/atlas'));
       dialog.append(help);
     }
   }
   function bind() {
-    screen('关联本机会话',menu);
-    say('在本机 Codex 中打开属于 ' + (state.label || '当前账号') + ' 的近期会话，粘贴会话 ID 或链接。');
+    screen(t('Link local sessions','关联本机会话'),menu);
+    say(t(
+      'Open a recent Codex session for ' + (state.label || 'this account') + ' on this computer. Paste the session ID or link below.',
+      '在本机 Codex 中打开属于 ' + (state.label || '当前账号') + ' 的近期会话，粘贴会话 ID 或链接。'));
     const field = build('textarea');
-    field.placeholder = '粘贴会话 ID 或链接';
+    field.placeholder = t('Paste a session ID or link','粘贴会话 ID 或链接');
     field.setAttribute('aria-label',field.placeholder);
     field.spellcheck = false;
     dialog.append(field);
-    say('旧版 Codex 无法核对账号。请确认会话属于当前账号和工作区。关联后将汇总同一创建者在该工作区的全部本机项目，并重置该账号的设备配对。');
-    dialog.append(button('确认关联',async () => {
+    say(t('Older versions of Codex cannot verify account ownership. Check that the session belongs to this account and workspace. Linking combines all local projects by the same creator in that workspace and resets device pairings for this account.','旧版 Codex 无法核对账号。请确认会话属于当前账号和工作区。关联后将汇总同一创建者在该工作区的全部本机项目，并重置该账号的设备配对。'));
+    dialog.append(button(t('Link sessions','确认关联'),async () => {
       const ids = field.value.match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/ig);
       if (ids?.length !== 1) throw new Error('thread');
       await post('bind',{id:ids[0].toLowerCase()});
@@ -241,12 +249,12 @@
   }
   async function prepare(s) {
     if (s.enabled && s.available) return pairing();
-    screen('局域网配对',menu);
-    if (!s.available) { say('请先登录 Codex 并完成账号同步。'); return; }
-    if (!s.interfaces.length) { say('请连接可信的家庭网络或私人虚拟网络，然后重试。'); return; }
-    say('请选择两台设备都能访问的私人网络。开启后，已配对设备可在这台电脑运行时自动更新。');
+    screen(t('Local pairing','局域网配对'),menu);
+    if (!s.available) { say(t('Sign in to Codex and sync your account first.','请先登录 Codex 并完成账号同步。')); return; }
+    if (!s.interfaces.length) { say(t('Connect to a trusted home network or private VPN and try again.','请连接可信的家庭网络或私人虚拟网络，然后重试。')); return; }
+    say(t('Choose a private network both devices can reach. Paired devices will update automatically while Token Atlas runs on this computer.','请选择两台设备都能访问的私人网络。开启后，已配对设备可在这台电脑运行时自动更新。'));
     const select = build('select');
-    select.setAttribute('aria-label','共享网络');
+    select.setAttribute('aria-label',t('Network for sharing','共享网络'));
     for (const {name,ip} of s.interfaces) {
       const option = build('option',name + ' · ' + ip);
       option.value = ip;
@@ -254,8 +262,8 @@
       select.append(option);
     }
     dialog.append(select);
-    say('手机只能查看所配对账号的用量、项目名和用途概况。');
-    dialog.append(button('开启共享并配对',async () => {
+    say(t('Your phone can only view usage, project names and summaries for the paired account.','手机只能查看所配对账号的用量、项目名和用途概况。'));
+    dialog.append(button(t('Enable sharing and pair','开启共享并配对'),async () => {
       const version = epoch;
       await post('enable',{ip:select.value});
       if (version === epoch) await pairing();
@@ -263,7 +271,7 @@
   }
   function copy(value,title) {
     const b = button(title,async () => {
-      try { await navigator.clipboard.writeText(value); b.textContent = '已复制'; }
+      try { await navigator.clipboard.writeText(value); b.textContent = t('Copied','已复制'); }
       catch {
         const field = build('textarea');
         field.value = value;
@@ -275,23 +283,23 @@
     return b;
   }
   async function pairing() {
-    const version = screen('局域网配对',menu);
+    const version = screen(t('Local pairing','局域网配对'),menu);
     try {
       const invite = await post('invite',{role:'phone'});
       if (version !== epoch || !dialog.open) return;
       cleanup = () => { void post('cancelInvite').catch(() => {}); };
       const qr = build('img',null,'qr');
-      qr.alt = '手机配对二维码';
+      qr.alt = t('QR code for pairing your phone','手机配对二维码');
       qr.src = invite.qr;
       dialog.append(qr);
-      say('请在同一网络用手机扫码。配对后收藏日历页面，今后打开会自动更新。');
+      say(t('Connect your phone to the same network and scan the code. Bookmark the calendar after pairing. It will refresh each time you open it.','请在同一网络用手机扫码。配对后收藏日历页面，今后打开会自动更新。'));
       const details = build('details');
-      details.append(build('summary','首次连接时如何核对证书？'),
-        build('p','此主机使用自签名 HTTPS 证书。若浏览器提示，请核对地址与 SHA-256 指纹。无法确认时请停止连接。'),
+      details.append(build('summary',t('How do I verify the certificate?','首次连接时如何核对证书？')),
+        build('p',t('This host uses a self-signed HTTPS certificate. If prompted, check the address and SHA-256 fingerprint. Stop if you cannot verify both.','此主机使用自签名 HTTPS 证书。若浏览器提示，请核对地址与 SHA-256 指纹。无法确认时请停止连接。')),
         build('code',new URL(invite.link).origin + ' · ' + invite.fingerprint));
       dialog.append(details);
-      say('链接仅限一次，5 分钟内有效。');
-      dialog.append(copy(invite.link,'复制配对链接'));
+      say(t('This single-use link expires in 5 minutes.','链接仅限一次，5 分钟内有效。'));
+      dialog.append(copy(invite.link,t('Copy pairing link','复制配对链接')));
       const check = async () => {
         try {
           const {sharing} = await post('list');
@@ -299,8 +307,8 @@
           if (!sharing.pending) {
             cleanup = null;
             if (Date.now() >= invite.expires) {
-              screen('链接已过期',menu);
-              dialog.append(button('重新配对',() => pairing()));
+              screen(t('Link expired','链接已过期'),menu);
+              dialog.append(button(t('Pair again','重新配对'),() => pairing()));
             } else await devices();
           } else timer = setTimeout(check,2200);
         } catch (e) { if (version === epoch) notice(e); }
@@ -309,34 +317,34 @@
     } catch (e) { if (version === epoch) notice(e); }
   }
   async function devices() {
-    const version = screen('管理设备',menu);
+    const version = screen(t('Manage devices','管理设备'),menu);
     try {
       const {sharing:s} = await post('list');
       if (version !== epoch || !dialog.open) return;
-      if (s.failed) say('上次使用的网络不可用，请重新选择网络。');
-      else if (s.enabled) say('正在共享 · ' + s.ip);
-      if (s.error) say(s.error === 'revoked' ? '主机已撤销授权，请断开并重新配对。' : '主机暂时离线，连接恢复后自动重试。');
+      if (s.failed) say(t('Your previous network is unavailable. Choose another network.','上次使用的网络不可用，请重新选择网络。'));
+      else if (s.enabled) say(t('Sharing · ','正在共享 · ') + s.ip);
+      if (s.error) say(s.error === 'revoked' ? t('The host revoked access. Disconnect and pair again.','主机已撤销授权，请断开并重新配对。') : t('The host is offline. Token Atlas will retry when the connection returns.','主机暂时离线，连接恢复后自动重试。'));
       const list = [...s.devices];
       if (s.connected) list.unshift({role:'host',id:'host',last:s.last});
       if (list.length) {
         const g = group();
         for (const d of list) {
-          const label = {host:'主机',phone:'手机',pc:'电脑'}[d.role];
+          const label = {host:t('Host','主机'),phone:t('Phone','手机'),pc:t('Computer','电脑')}[d.role];
           const stamp = d.last || d.created;
-          const title = label + (stamp ? ' · ' + new Date(stamp).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '');
+          const title = label + (stamp ? ' · ' + new Date(stamp).toLocaleString(locale?.locale || 'zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '');
           const item = row(g,d.role === 'phone' ? 'phone' : 'pc',title,()=>{},null);
-          const action = d.role === 'host' ? '断开' : '撤销';
+          const action = d.role === 'host' ? t('Disconnect','断开') : t('Revoke','撤销');
           item.firstChild.tabIndex = -1;
-          item.append(button(action,() => confirmAction(action + label,
-            d.role === 'host' ? '将停止发送项目简报。主机已有的简报需在主机上撤销。' : '将取消该设备的访问权限，并移除它同步到本机的简报。',
+          item.append(button(action,() => confirmAction(t(d.role === 'host' ? 'Disconnect host' : 'Revoke access',action + label),
+            d.role === 'host' ? t('This stops sending project summaries. Remove any previously shared summaries on the host.','将停止发送项目简报。主机已有的简报需在主机上撤销。') : t('This revokes access for this device and removes the summaries it sent to this computer.','将取消该设备的访问权限，并移除它同步到本机的简报。'),
             async () => { await post('revoke',{id:d.id}); location.reload(); }, devices),'warn remove'));
         }
-      } else say('这个账号还没有已配对的设备。');
-      if (s.enabled || s.failed) dialog.append(button('关闭共享',() => confirmAction('关闭共享','所有账号将暂停向其他设备提供访问，已配对的设备会保留。',async () => {
+      } else say(t('No devices are paired with this account.','这个账号还没有已配对的设备。'));
+      if (s.enabled || s.failed) dialog.append(button(t('Stop sharing','关闭共享'),() => confirmAction(t('Stop sharing','关闭共享'),t('This pauses access from other devices for all accounts. Existing pairings are kept.','所有账号将暂停向其他设备提供访问，已配对的设备会保留。'),async () => {
         await post('disable'); await menu();
       },devices),'action secondary'));
-      else if (s.devices.length) dialog.append(button('恢复共享',() => prepare(s)));
-      if (s.manual) dialog.append(button('解除本机会话关联',() => confirmAction('解除关联','将重置此账号的设备配对。原始会话和官方日用量会保留。',async () => {
+      else if (s.devices.length) dialog.append(button(t('Resume sharing','恢复共享'),() => prepare(s)));
+      if (s.manual) dialog.append(button(t('Unlink local sessions','解除本机会话关联'),() => confirmAction(t('Unlink','解除关联'),t('This resets device pairings for this account. Original sessions and daily account totals are kept.','将重置此账号的设备配对。原始会话和官方日用量会保留。'),async () => {
         await post('unbind'); location.reload();
       },devices),'action secondary'));
     } catch (e) { if (version === epoch) notice(e); }
@@ -348,8 +356,8 @@
     header.classList.add('desktop');
     header.querySelector('.brand').replaceWith(document.querySelector('.heading'));
     const phone = build('button',null,'desktop-phone');
-    phone.append(symbol('phone'),build('span','手机扫码'));
-    phone.title = '手机扫码访问';
+    phone.append(symbol('phone'),build('span',t('Phone','手机扫码')));
+    phone.title = t('Open on phone','手机扫码访问');
     phone.setAttribute('aria-label',phone.title);
     phone.onclick = showPhone;
     document.getElementById('export').before(phone);

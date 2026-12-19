@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f8fc">
 <link rel="apple-touch-icon" href="/icon.png">
-<title>连接 Token Atlas</title>
+<title>Connect to Token Atlas</title>
 <style>
 *{box-sizing:border-box}
 body{display:grid;place-items:center;min-height:100svh;margin:0;padding:24px;background:#f6f8fc;color:#14213a;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif}
-main{text-align:center;width:min(100%,390px);background:white;border:1px solid #e8ecf4;padding:36px 24px;border-radius:26px}
+main{text-align:center;width:min(100%,390px);background:white;border:1px solid #e8ecf4;padding:20px 24px 36px;border-radius:26px}
+#language{display:block;margin:0 0 8px auto;border:0;border-radius:12px;background:#f1f5ff;padding:6px 9px;font:inherit;font-size:14px;color:#1456c5;cursor:pointer}
 svg{color:#1764ef}
 h1{font-size:24px;letter-spacing:-.7px;margin:12px 0}
 p{margin:0;text-wrap:balance}
@@ -20,21 +21,56 @@ input,button{display:block;width:100%;padding:11px 14px;margin-top:12px;font:inh
 button{color:white;background:#1764ef}
 </style>
 <main>
+<select id="language" aria-label="Language / 语言">
+  <option value="en" lang="en">English</option>
+  <option value="zh-CN" lang="zh-CN">简体中文</option>
+</select>
 <svg width="44" height="44" viewBox="0 0 30 30" fill="currentColor" aria-hidden="true">
 <rect x="0" y="20" width="8" height="8" rx="2"/><rect x="10" y="20" width="8" height="8" rx="2"/><rect x="20" y="20" width="8" height="8" rx="2"/>
 <rect x="0" y="10" width="8" height="8" rx="2" opacity=".32"/><rect x="10" y="10" width="8" height="8" rx="2" opacity=".72"/><rect x="20" y="10" width="8" height="8" rx="2"/>
 <rect x="10" y="0" width="8" height="8" rx="2" opacity=".28"/><rect x="20" y="0" width="8" height="8" rx="2" opacity=".72"/>
 </svg>
-<h1>Token Atlas</h1><p>请在电脑端点头像，选择「连接手机」，然后扫码配对。</p>
-<details><summary>粘贴手机配对链接</summary>
-<input type="password" aria-label="手机配对链接" autocomplete="off" placeholder="仅使用自己的主机生成的链接">
-<button type="button">连接</button></details>
-<a href="/" hidden>返回日历</a>
+<h1>Token Atlas</h1><p role="status"></p>
+<details><summary>Paste a phone pairing link</summary>
+<input type="password" aria-label="Phone pairing link" autocomplete="off" placeholder="Use a link from your own computer">
+<button type="button">Connect</button></details>
+<a href="/" hidden>Back to calendar</a>
 </main>
 <script>
 const msg = document.querySelector('p');
 const key = location.hash;
 history.replaceState(null,'','/');
+// The pairing page is standalone. Switch in place so the single-use link
+// never has to be restored to the address bar or stored on the device.
+const picker = document.getElementById('language');
+const preference = 'token-atlas:language';
+let language = 'en';
+try { if (localStorage.getItem(preference) === 'zh-CN') language = 'zh-CN'; } catch {}
+const t = (en,zh) => language === 'zh-CN' ? zh : en;
+let notice;
+function show(en,zh) {
+  notice = [en,zh];
+  msg.textContent = t(en,zh);
+}
+function render() {
+  document.documentElement.lang = picker.value = language;
+  document.title = t('Connect to Token Atlas','连接 Token Atlas');
+  document.querySelector('summary').textContent = t('Paste a phone pairing link','粘贴手机配对链接');
+  const field = document.querySelector('input');
+  field.setAttribute('aria-label',t('Phone pairing link','手机配对链接'));
+  field.placeholder = t('Use a link from your own computer','仅使用自己的主机生成的链接');
+  document.querySelector('button').textContent = t('Connect','连接');
+  document.querySelector('a').textContent = t('Back to calendar','返回日历');
+  msg.textContent = t(...notice);
+}
+picker.onchange = () => {
+  language = picker.value;
+  try { localStorage.setItem(preference,language); } catch {}
+  render();
+};
+show('On your computer, open the account menu, choose Local pairing and scan the QR code.',
+  '在电脑端点头像，选择「局域网配对」，然后扫码配对。');
+render();
 document.querySelector('button').onclick = () => {
   const field = document.querySelector('input');
   try {
@@ -42,19 +78,21 @@ document.querySelector('button').onclick = () => {
     if (link.origin !== location.origin || link.pathname !== '/join' || !/^#phone\.[\w-]{43}$/.test(link.hash)) throw new Error();
     field.value = '';
     location.replace('/join' + link.hash);
-  } catch { msg.textContent = '请使用这台主机生成的手机配对链接。'; }
+  } catch { show('Use a phone pairing link from this host.','请使用这台主机生成的手机配对链接。'); }
 };
 if (key.startsWith('#pc.')) {
-  msg.textContent = '请在另一台电脑的 Token Atlas 里打开「加入主机」，粘贴电脑配对链接。';
+  show('Open Join host in Token Atlas on the other computer and paste the computer pairing link.',
+    '请在另一台电脑的 Token Atlas 里打开「加入主机」，粘贴电脑配对链接。');
 } else if (key.startsWith('#phone.')) {
   document.querySelector('details').hidden=true;
-  msg.textContent = '正在连接…';
+  show('Connecting…','正在连接…');
   fetch('/pair',{method:'POST', headers:{'X-Atlas':'1','Content-Type':'application/json'},
     body:JSON.stringify({role:'phone',code:key.slice(7)})}).then(res => {
       if (!res.ok) throw new Error();
       location.replace('/');
     }).catch(() => {
-      msg.textContent='配对链接已失效或主机暂时不可用。请重新扫码。';
+      show('The pairing link expired or the host is unavailable. Scan the code again.',
+        '配对链接已失效或主机暂时不可用。请重新扫码。');
       document.querySelector('details').hidden=false;
       document.querySelector('a').hidden=false;
     });

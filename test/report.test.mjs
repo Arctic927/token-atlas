@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { resultNotes, selectNotes, requestNote, usageSummary, previewOf } from '../lib/report.mjs';
-import { addEvent, summarize, scopeOf } from '../lib/sessions.mjs';
+import { addEvent, summarize, scopeOf, topicOf } from '../lib/sessions.mjs';
 import { hash } from '../lib/storage.mjs';
 
 const metadata = {id:'alpha',cwd:'D:\\project\\atlas',creator_account_id:'a',creator_user_id:'u'};
@@ -100,4 +102,50 @@ test('turn questions and explanations into short learning summaries',()=>{
   assert.equal(usageSummary([{kind:'提问',text:'如何用遮罩调整场景光照？'}]),'询问了如何用遮罩调整场景光照。');
   assert.equal(usageSummary([{kind:'要点',text:'用遮罩可以局部调整光照'}]),'了解了如何用遮罩局部调整光照。');
   assert.equal(usageSummary([{kind:'要点',text:key}]),'了解了输入的公共前缀长度对缓存命中率的影响。');
+});
+
+test('English results use short completed actions, not credentials or instructions',()=>{
+  const summary = text => usageSummary(resultNotes(text));
+  for (const sentence of ['Adjusted the canyon camera path.', 'Added a map view to the photo gallery.',
+    'Organized the reading notes.', 'Built an hourly temperature chart.']) {
+    assert.equal(summary(sentence),sentence);
+    assert.ok(previewOf(sentence).length < sentence.length);
+  }
+  assert.equal(previewOf('Fixed the calendar date picker for older browsers.'),'Fixed calendar date picker');
+  assert.equal(summary("I've fixed the calendar date picker."),'Fixed the calendar date picker.');
+  for (const unsafe of ['I will fix the calendar date picker.', 'Fixed a bug in C:\\private\\work.',
+    'Added a new API key.', 'Updated the passphrase for the database.', 'Deployed two packages but the release failed.',
+    'Updated account owner somebody@example.com.', 'Added a password for the database.']) {
+    assert.equal(summary(unsafe),'');
+  }
+  const record = setup();
+  addEvent(record,count(48));
+  addEvent(record,reply('Created a new project dashboard.'));
+  assert.equal(first(record).summary,'Created a new project dashboard.');
+  assert.equal(first(record).tokens,48);
+  assert.equal(topicOf('How can I refactor this function?'),'代码优化');
+  assert.equal(topicOf('Write a README for this repository.'),'文档与写作');
+});
+
+test('project labels switch without modifying cached notes, titles, amounts or redaction',()=>{
+  const localize = runInNewContext(readFileSync(new URL('../web/project-locale.js',import.meta.url),'utf8') +
+    '\nlocalizeProject');
+  const original = Object.freeze({name:'日常对话',tokens:14,topics:Object.freeze(['界面设计']),
+    summary:'主要用于界面设计。',preview:'界面设计'});
+  const english = localize(original,false);
+  assert.equal(english.name,'General chats');
+  assert.equal(english.summary,'Interface design.');
+  assert.equal(english.preview,'Interface design');
+  assert.equal(english.topics[0],english.preview);
+  assert.equal(english.tokens,original.tokens);
+  assert.equal(localize(original,true).summary,original.summary);
+  const question = {name:'工作区 2',summary:'咨询了代码优化方面的问题。',preview:'代码优化'};
+  assert.equal(localize(question,false).summary,'Asked about code optimization.');
+  assert.equal(localize(question,false).name,'Workspace 2');
+  const pair = '视频制作与三维渲染';
+  assert.equal(localize({preview:pair,summary:'主要用于'+pair+'。'},false).preview,'Video production and 3D rendering');
+  assert.equal(localize({summary:'询问了How does CSS work。'},false).summary,'How does CSS work?');
+  const user = {name:'界面设计',summary:'修复了场景漫游路线。',preview:'场景漫游路线修复'};
+  assert.deepEqual({...localize(user,false)},user);
+  assert.deepEqual({...localize({name:'Orion',tokens:18},false)},{name:'Orion',tokens:18});
 });

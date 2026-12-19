@@ -2,7 +2,7 @@
   "name": "token-atlas",
   "type": "module",
   "private": true,
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "A local token calendar for Codex, Claude Code, DSH NEXT and WorkBuddy.",
   "license": "MIT",
   "repository": "github:Arctic927/token-atlas",

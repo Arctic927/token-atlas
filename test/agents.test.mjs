@@ -149,6 +149,10 @@ test('local desktop switches sources, refreshes independently and exports only t
   const other=await action('select','claude');
   assert.equal((await request('/snapshot?source='+first.exportId)).status,409);
   assert.equal((await request('/snapshot?source='+other.exportId+'&brief=1')).status,200);
+  const cn = await request('/snapshot?source='+other.exportId+'&lang=zh-CN&brief=1');
+  assert.match(await cn.text(),/<html lang="zh-CN" data-export-language="zh-CN">/);
+  const en = await request('/snapshot?lang=unknown');
+  assert.match(await en.text(),/<html lang="en" data-export-language="en">/);
   assert.equal(other.local[day][0].tokens,51);
   await appendFile(path,claudeEntry(12));
   await json('/api',{});

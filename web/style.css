@@ -46,6 +46,26 @@ svg.down { width: 15px; height: 15px; transform: rotate(90deg); }
 .brand { gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -.8px; white-space: nowrap; }
 .brand svg { color: var(--blue); }
 .tools { gap: 3px; }
+#language-picker {
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  position:relative; height:36px; padding:0 10px; border-radius:18px;
+  color:var(--blue); font-size:13px; font-weight:600; white-space:nowrap;
+}
+#language-picker svg { height:17px; width:17px; }
+#language-picker select { position:absolute; inset:0; width:100%; height:100%; opacity:0; }
+#language-picker:hover, #language-picker:focus-within { background:var(--tint); }
+#language-picker:has(select:focus-visible) { outline:2px solid var(--blue); outline-offset:2px; }
+@media (max-width:740px) {
+  .header-row:has(#language-picker) { flex-wrap:wrap; height:auto; gap:8px; padding-block:12px; }
+  .tools:has(#language-picker) { flex-wrap:wrap; justify-content:flex-end; margin-left:auto; }
+  .tools #language-picker { padding:0 6px; }
+}
+@container (max-width:380px) {
+  .heat:lang(en) .legend { font-size:0; gap:0; }
+}
+@container (max-width:310px) {
+  .heat:lang(en) .legend { display:none; }
+}
 .icon { height: 38px; width: 38px; color: var(--blue); border-radius: 50%; }
 .status { width: auto; min-width: 38px; position: relative; }
 .status span:not(:empty) { padding: 0 9px 0 6px; font-size: 14px; font-weight: 550; }

@@ -1,11 +1,12 @@
 // File objects come from a picker or an authorized directory. Never evaluate
 // imported markup or retain paths, author IDs or messages in the stats cache.
-async function readGuestFiles(files, onProgress = () => {}, {directory=false, cache, account} = {}) {
+async function readGuestFiles(files, onProgress = () => {}, {directory=false, cache, account, zh=true} = {}) {
+  const t = (en,cn) => zh ? cn : en;
   const inputs = Array.from(files || []).filter(f => !directory || /\.jsonl(?:\.zst)?$/i.test(f.name));
   const fail = message => { throw new Error(message); };
   const encoder = new TextEncoder();
   async function opaque(kind,value) {
-    if (!globalThis.crypto?.subtle) fail('请在支持安全连接的浏览器中使用 HTTPS 打开日历。');
+    if (!globalThis.crypto?.subtle) fail(t('Open the calendar over HTTPS in a secure browser.','请在支持安全连接的浏览器中使用 HTTPS 打开日历。'));
     const bytes = encoder.encode('token-atlas:guest:' + kind + ':' + value);
     const digest = await crypto.subtle.digest('SHA-256',bytes);
     return Array.from(new Uint8Array(digest,0,16),b => b.toString(16).padStart(2,'0')).join('');
@@ -16,14 +17,14 @@ async function readGuestFiles(files, onProgress = () => {}, {directory=false, ca
     const live = new Set(paths.values());
     for (const key of cache.keys()) if (!live.has(key)) cache.delete(key);
   }
-  if (!inputs.length) fail(directory ? '此目录没有会话文件，请选择 .codex 下的 sessions 文件夹。' : '请选择 Codex 会话或离线快照。');
+  if (!inputs.length) fail(directory ? t('No session files found. Select the sessions folder inside .codex.','此目录没有会话文件，请选择 .codex 下的 sessions 文件夹。') : t('Choose a Codex session or offline snapshot.','请选择 Codex 会话或离线快照。'));
   const dayOf = date => [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'),
     String(date.getDate()).padStart(2,'0')].join('-');
   const view = {today:dayOf(new Date()),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,
     cloud:{},local:{},devices:1,remote:true,snapshot:true,guest:true,status:'offline',synced:null,errors:0};
   const validCount = n => Number.isSafeInteger(n) && n >= 0;
   function sum(a,b) {
-    if (!validCount(a + b)) fail('用量数据不正确，请检查文件。');
+    if (!validCount(a + b)) fail(t('Invalid usage data. Check the file.','用量数据不正确，请检查文件。'));
     return a + b;
   }
   const validDay = s => typeof s === 'string' && /^20\d\d-\d\d-\d\d$/.test(s) &&
@@ -40,15 +41,15 @@ async function readGuestFiles(files, onProgress = () => {}, {directory=false, ca
   async function read(blob) {
     try { return await blob.arrayBuffer(); }
     catch (error) {
-      throw Object.assign(new Error('无法读取文件，请检查文件权限并重新选择。'),{name:error?.name || 'Error'});
+      throw Object.assign(new Error(t('Could not read the file. Check permissions and select it again.','无法读取文件，请检查文件权限并重新选择。')),{name:error?.name || 'Error'});
     }
   }
   onProgress(0);
   if (inputs.some(f => /\.html?$/i.test(f.name))) {
-    if (inputs.length !== 1) fail('每次只能打开一份离线快照。');
-    const invalid = () => fail('请选择由 Token Atlas 导出的离线快照。');
+    if (inputs.length !== 1) fail(t('Open one snapshot at a time.','每次只能打开一份离线快照。'));
+    const invalid = () => fail(t('Select a snapshot exported by Token Atlas.','请选择由 Token Atlas 导出的离线快照。'));
     const file = inputs[0];
-    if (file.size > 8 * 1024 * 1024) fail('快照超过 8 MB，请选择较小的文件。');
+    if (file.size > 8 * 1024 * 1024) fail(t('This snapshot is over 8 MB. Choose a smaller file.','快照超过 8 MB，请选择较小的文件。'));
     const html = new TextDecoder().decode(await read(file));
     const marker = '<script type="application/json" id="state">';
     const start = html.indexOf(marker);
@@ -82,7 +83,7 @@ async function readGuestFiles(files, onProgress = () => {}, {directory=false, ca
     return view;
   }
 
-  if (!directory && inputs.some(f => !/\.jsonl$/i.test(f.name))) fail('请选择未压缩的 .jsonl 会话或 .html 快照。');
+  if (!directory && inputs.some(f => !/\.jsonl$/i.test(f.name))) fail(t('Choose an uncompressed .jsonl session or an .html snapshot.','请选择未压缩的 .jsonl 会话或 .html 快照。'));
   const tags = [
     ['视频制作',/视频|剪辑|字幕|video|ffmpeg/i],['三维渲染',/三维|建模|渲染|blender|unreal/i],
     ['游戏开发',/游戏|关卡|unity|godot/i],['图片制作',/图片|海报|绘图|插画/],
@@ -126,8 +127,8 @@ async function readGuestFiles(files, onProgress = () => {}, {directory=false, ca
         const ids = [p.creator_account_id,p.creator_user_id];
         const nextScope = ids.every(id => typeof id === 'string' && id) ? JSON.stringify(ids) : null;
         if (!directory) {
-          if (!nextScope && inputs.length > 1) fail('有会话缺少账号标识，请单独打开。');
-          if (owner !== undefined && owner !== nextScope) fail('请选择同一个账号和工作区的会话。');
+          if (!nextScope && inputs.length > 1) fail(t('A session has no account ID. Open that file separately.','有会话缺少账号标识，请单独打开。'));
+          if (owner !== undefined && owner !== nextScope) fail(t('Select sessions from the same account and workspace.','请选择同一个账号和工作区的会话。'));
           owner = nextScope;
         } else if (record.id && (scope !== nextScope || record.thread !== p.id)) {
           // A corrupted or concatenated file cannot be attributed safely.
@@ -195,7 +196,7 @@ async function readGuestFiles(files, onProgress = () => {}, {directory=false, ca
         for await (const bytes of decodeZstd(file,consumed)) consumeText(decoder.decode(bytes,{stream:true}));
       } catch (error) {
         if (error.name !== 'DataError') {
-          throw Object.assign(new Error('无法读取文件，请检查文件权限并重新选择。'),{name:error.name});
+          throw Object.assign(new Error(t('Could not read the file. Check permissions and select it again.','无法读取文件，请检查文件权限并重新选择。')),{name:error.name});
         }
         return {bad:true,compressedError:true};
       } finally { advance(remaining); }
@@ -238,8 +239,8 @@ async function readGuestFiles(files, onProgress = () => {}, {directory=false, ca
     const segments = groups.get(record.account);
     if (record.total > (segments.get(record.id)?.total || 0)) segments.set(record.id,record);
   }
-  if (!groups.size && view.compressionErrors) fail('无法解压 Codex 会话，请检查压缩文件或更新浏览器。');
-  if (!groups.size) fail('未找到可统计的 Codex 用量记录。');
+  if (!groups.size && view.compressionErrors) fail(t('Could not decompress these Codex sessions. Check the files or update your browser.','无法解压 Codex 会话，请检查压缩文件或更新浏览器。'));
+  if (!groups.size) fail(t('No Codex usage records found.','未找到可统计的 Codex 用量记录。'));
   if (directory) {
     view.directory = true;
     // Prefer the most recently active identified account. Older logs with no
@@ -256,7 +257,7 @@ async function readGuestFiles(files, onProgress = () => {}, {directory=false, ca
       b.last - a.last || a.id.localeCompare(b.id))
       .map(({id,last,count}) => ({id,latest:dayOf(new Date(last)),count}));
     view.account = account || view.accounts[0].id;
-    if (!groups.has(view.account)) throw Object.assign(new Error('此目录中未找到上次选择的账号，请重新选择。'),
+    if (!groups.has(view.account)) throw Object.assign(new Error(t('The previous account was not found in this folder. Choose another account.','此目录中未找到上次选择的账号，请重新选择。')),
       {code:'accountMissing',accounts:view.accounts});
   }
   const segments = groups.get(view.account || 'manual');

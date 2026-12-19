@@ -1,16 +1,25 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let state = JSON.parse($('state').textContent);
-const fmt = new Intl.NumberFormat('zh-CN');
-const weekdays = '日一二三四五六';
+const tx = AtlasLocale.t;
+const fmt = new Intl.NumberFormat(AtlasLocale.locale);
+const calendarFormat = options => new Intl.DateTimeFormat(AtlasLocale.locale,{timeZone:'UTC',...options});
+const monthFmt = calendarFormat({month:'short'});
+const monthDayFmt = calendarFormat({month:'short',day:'numeric'});
+const dateFmt = calendarFormat({month:'short',day:'numeric',year:'numeric'});
+const weekdayFmt = calendarFormat({weekday:'short'});
+const compactWeekdayFmt = calendarFormat({weekday:'narrow'});
+const noUsage = tx('No usage recorded','无用量记录');
+const tokensUnit = n => tx(n === 1 ? 'token' : 'tokens','Tokens');
+const sessionsCount = n => tx(n + (n === 1 ? ' session' : ' sessions'),n + ' 个会话');
 const dayMS = 86400000;
 const narrow = matchMedia('(max-width: 740px)');
 const icon = name => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
 const text = (id, value) => { $(id).textContent = value; };
 const utc = key => new Date(key + 'T00:00:00Z');
 const shift = (key, n) => new Date(+utc(key) + n * dayMS).toISOString().slice(0, 10);
-const monthDay = key => +key.slice(5,7) + '月' + +key.slice(8) + '日';
-const dayName = key => '周' + weekdays[utc(key).getUTCDay()];
+const monthDay = key => monthDayFmt.format(utc(key));
+const dayName = key => weekdayFmt.format(utc(key));
 const weekEnd = key => shift(key, (7 - utc(key).getUTCDay()) % 7);
 const add = (a, b) => a + b;
 function node(tag, content, cls) {
@@ -19,16 +28,18 @@ function node(tag, content, cls) {
   if (cls) el.className = cls;
   return el;
 }
-function metric(id, count, suffix = '') {
-  let value = '—';
+function metric(id, count) {
+  const days = id === 'days';
+  const unit = days ? tx(count === 1 ? 'day' : 'days','天') : tokensUnit(count);
+  let value = '—', suffix = '';
   if (count != null) {
-    let factor = 1;
-    if (!suffix && count >= 1e8) { factor = 1e8; suffix = '亿'; }
-    if (!suffix && count >= 1e4) { factor = 1e4; suffix = '万'; }
-    value = factor === 1 ? fmt.format(count) : (count/factor).toFixed(2).replace(/\.?0+$/,'');
+    const units = AtlasLocale.zh ? [[1e8,'亿'],[1e4,'万']] : [[1e9,'B'],[1e6,'M'],[1e3,'K']];
+    const [scale,abbr] = units.find(([n]) => count >= n) || [1,''];
+    value = scale === 1 ? fmt.format(count) : String(Number((count / scale).toFixed(2)));
+    suffix = days ? tx('','天') : abbr;
   }
-  $(id).replaceChildren(value, node('small', suffix));
-  $(id).title = count != null ? fmt.format(count) + (suffix === '天' ? ' 天' : ' Tokens') : '暂无数据';
+  $(id).replaceChildren(value, ...(suffix ? [node('small',suffix)] : []));
+  $(id).title = count == null ? tx('No data','暂无数据') : fmt.format(count) + ' ' + unit;
 }
 
 // Imported logs may be months old. Open the last populated day straight away.
@@ -40,7 +51,8 @@ let weeks = Number($('weeks').value);
 let end = weekEnd(selected), start, last, entries, cuts, peakTokens;
 let expanded = false, requestPending = false, timer;
 const palette = ['#1764ef','#5991fa','#8bb6fd','#5666e1','#7a88fa','#82a4e6'];
-const deviceSource = () => state.guest ? '文件记录' : state.remote ? '电脑记录' : '本机记录';
+const deviceSource = () => state.guest ? tx('File','文件记录') :
+  state.remote ? tx('Computer','电脑记录') : tx('Local','本机记录');
 function record(date) {
   const projects = state.local[date] || [];
   const local = projects.reduce((sum, item) => sum + item.tokens, 0);
@@ -55,11 +67,11 @@ function level(n) {
   return index < 0 ? 6 : index + 1;
 }
 function sourceOf(row) {
-  if (state.agent) return state.agent.name + ' · 本机';
-  if (state.guest) return row.tokens == null ? '无用量记录' : '本地文件';
-  if (row.official) return 'Codex 账号';
+  if (state.agent) return state.agent.name + tx(' · Local',' · 本机');
+  if (state.guest) return row.tokens == null ? noUsage : tx('Local file','本地文件');
+  if (row.official) return tx('Codex account','Codex 账号');
   if (row.local) return deviceSource();
-  return row.date === state.today ? '等待用量更新' : '无用量记录';
+  return row.date === state.today ? tx('Awaiting usage data','等待用量更新') : noUsage;
 }
 
 function renderStats() {
@@ -68,12 +80,12 @@ function renderStats() {
   const totals = entries.map(x => x.tokens ?? 0);
   const hasData = entries.some(x => x.tokens != null);
   metric('sum', hasData ? totals.reduce(add,0) : state.agent?.connected && !state.errors ? 0 : null);
-  metric('days', active.length, '天');
+  metric('days', active.length);
   metric('max', peak?.tokens);
   $('peak-day').hidden = !peak;
   if (peak) {
     $('peak-day').querySelector('span').textContent = monthDay(peak.date);
-    $('peak-day').setAttribute('aria-label', '查看峰值当天 ' + peak.date);
+    $('peak-day').setAttribute('aria-label', tx('View peak day ','查看峰值当天 ') + peak.date);
     $('peak-day').onclick = () => inspectDay(peak.date);
   }
   // Use consecutive groups for longer periods, keeping both miniature charts legible.
@@ -93,8 +105,9 @@ function renderStats() {
     rects += '<rect x="' + (i/groups*width+1) + '" y="' + (42-h) + '" width="' + (width-3) + '" height="' + h + '" rx="2.5" fill="#527bff" opacity="' + (.16 + ratio*.76) + '"/>';
   }
   $('bars').innerHTML = '<svg viewBox="0 0 124 42" aria-hidden="true" preserveAspectRatio="none">' + rects + '</svg>';
-  $('trend').title = '区间用量走势';
-  $('bars').title = '每' + (groups === 1 ? '' : groups) + '周活跃天数';
+  $('trend').title = tx('Usage over time','区间用量走势');
+  $('bars').title = tx(groups === 1 ? 'Active days per week' : 'Active days per ' + groups + ' weeks',
+    '每' + (groups === 1 ? '' : groups) + '周活跃天数');
   const values = active.map(x => x.tokens).sort((a,b) => a-b);
   peakTokens = values.at(-1);
   cuts = [1,2,3,4,5].map(k => values[Math.max(0,Math.ceil(values.length*k/6)-1)]);
@@ -102,7 +115,9 @@ function renderStats() {
   for (let i = 0; i <= 6; i++) {
     const swatch = node('span');
     swatch.dataset.level = i;
-    swatch.title = i === 0 ? '无用量记录' : i === 6 ? '最高一档' : '不超过 ' + shortTokens(cuts[i-1] || 0) + ' Tokens';
+    const limit = cuts[i-1] || 0;
+    swatch.title = i === 0 ? noUsage : i === 6 ? tx('Highest usage','最高一档') :
+      tx('Up to ','不超过 ') + shortTokens(limit) + ' ' + tokensUnit(limit);
     swatches.push(swatch);
   }
   $('swatches').replaceChildren(...swatches);
@@ -125,7 +140,7 @@ function makeCell(date, day) {
     cell.id = 'day-' + date;
     cell.dataset.date = date;
     cell.dataset.level = level(row.tokens);
-    const count = row.tokens == null ? '无用量记录' : shortTokens(row.tokens) + ' Tokens';
+    const count = row.tokens == null ? noUsage : shortTokens(row.tokens) + ' ' + tokensUnit(row.tokens);
     cell.setAttribute('aria-label', date + ' ' + dayName(date) + ' ' + count);
     cell.setAttribute('aria-pressed', String(date === selected));
     cell.tabIndex = date === selected ? 0 : -1;
@@ -163,8 +178,9 @@ function calendarBlock(first, rows) {
   const grid = node('div', undefined, 'matrix');
   grid.append(node('span'));
   for (let i=0;i<7;i++) {
-    const heading = node('span', dayName(shift(first,i)), 'wd');
-    heading.dataset.day = heading.textContent.slice(-1);
+    const date = shift(first,i);
+    const heading = node('span', dayName(date), 'wd');
+    heading.dataset.day = compactWeekdayFmt.format(utc(date));
     grid.append(heading);
   }
   let month = '';
@@ -172,7 +188,7 @@ function calendarBlock(first, rows) {
     const monday = shift(first,week*7);
     const sunday = shift(monday,6);
     const label = monday.slice(0,7);
-    const dateTag = node('span', label === month ? '' : +label.slice(5) + '月','month-label');
+    const dateTag = node('span', label === month ? '' : monthFmt.format(utc(monday)),'month-label');
     dateTag.title = monday + ' – ' + sunday;
     grid.append(dateTag);
     month = label;
@@ -213,18 +229,22 @@ function showTip(cell) {
   pointed = cell;
   const strip = cell.closest('.strip');
   if (strip) {
-    strip.firstElementChild.textContent = +cell.dataset.date.slice(5,7) + '月';
+    strip.firstElementChild.textContent = monthFmt.format(utc(cell.dataset.date));
     strip.lastElementChild.textContent = dayName(cell.dataset.date);
     strip.classList.add('revealed');
     cell.classList.add('revealed');
   }
   const r = record(cell.dataset.date);
   const tip = $('tip');
-  const title = node('span', monthDay(r.date) + '  ' + dayName(r.date) + ' · ' + sourceOf(r));
+  const date = tx(dayName(r.date) + ', ' + monthDay(r.date),monthDay(r.date) + '  ' + dayName(r.date));
+  const title = node('span', date + ' · ' + sourceOf(r));
   tip.replaceChildren(title);
   if (r.tokens != null) {
-    tip.append(node('strong', shortTokens(r.tokens) + ' Tokens'));
-    const summary = r.projects.slice(0,2).map(p => p.preview ? p.name + ' · ' + p.preview : p.name);
+    tip.append(node('strong', shortTokens(r.tokens) + ' ' + tokensUnit(r.tokens)));
+    const summary = r.projects.slice(0,2).map(item => {
+      const p = AtlasLocale.project(item);
+      return p.preview ? p.name + ' · ' + p.preview : p.name;
+    });
     if (summary.length) tip.append(...summary.map(s => node('p', s)));
   }
   tip.hidden = false;
@@ -242,25 +262,27 @@ function hideTip() {
 
 function renderDetail() {
   const row = record(selected);
-  text('date', (selected.slice(0,4) !== state.today.slice(0,4) ? selected.slice(0,4) + '年' : '') + monthDay(selected));
-  text('weekday', dayName(selected) + (selected === state.today && !state.snapshot && !oldMirror() ? ' · 今天' : ''));
+  text('date', selected.slice(0,4) === state.today.slice(0,4) ? monthDay(selected) : dateFmt.format(utc(selected)));
+  text('weekday', dayName(selected) + (selected === state.today && !state.snapshot && !oldMirror() ? tx(' · Today',' · 今天') : ''));
   $('prev').disabled = selected <= earliest();
   $('next').disabled = selected >= state.today;
-  $('count').replaceChildren(row.tokens == null ? '—' : fmt.format(row.tokens), node('small','Tokens'));
-  $('count').title = sourceOf(row) + ' · 查看统计说明';
+  $('count').replaceChildren(row.tokens == null ? '—' : fmt.format(row.tokens), node('small',tokensUnit(row.tokens)));
+  $('count').title = sourceOf(row) + tx(' · About usage',' · 查看统计说明');
   const n = row.projects.length;
   const projects = $('projects');
   projects.replaceChildren();
   if (!n) {
     const empty = node('div', undefined, 'empty');
     empty.innerHTML = icon('device');
-    empty.append(node('p', state.scanning ? '正在整理项目…' :
-      state.agent && !Object.keys(state.local).length ? state.agent.name + ' 暂无可统计的 Token 记录' :
-      row.tokens ? '当天暂无项目明细' : '当天暂无使用记录'));
+    empty.append(node('p', state.scanning ? tx('Loading projects…','正在整理项目…') :
+      state.agent && !Object.keys(state.local).length ?
+        tx('No usage recorded for ' + state.agent.name,state.agent.name + ' 暂无可统计的 Token 记录') :
+      row.tokens ? tx('No project details for this day','当天暂无项目明细') : tx('No usage on this day','当天暂无使用记录')));
     projects.append(empty);
   }
   const visible = 4;
-  for (const [i, project] of row.projects.slice(0, expanded ? n : visible).entries()) {
+  for (const [i, itemData] of row.projects.slice(0, expanded ? n : visible).entries()) {
+    const project = AtlasLocale.project(itemData);
     const ratio = row.local ? project.tokens / row.local : 0;
     const label = (ratio < .001 ? '<0.1' : (ratio*100).toFixed(1).replace(/\.0$/,'')) + '%';
     const item = node('div',undefined,'project');
@@ -269,8 +291,8 @@ function renderDetail() {
     const name = node('strong',project.name);
     name.title = project.name;
     const share = node('b',label);
-    share.title = '占当日' + deviceSource() + '的比例';
-    line.append(name,node('span',amount + ' Tokens'),share);
+    share.title = tx('Share of recorded usage for this day','占当日' + deviceSource() + '的比例');
+    line.append(name,node('span',amount + ' ' + tokensUnit(project.tokens)),share);
     const track = node('div',undefined,'track');
     const fill = node('i');
     fill.style.width = ratio*100 + '%';
@@ -282,7 +304,8 @@ function renderDetail() {
   }
   $('all-projects').hidden = !n;
   $('all-projects').setAttribute('aria-expanded', expanded);
-  $('all-projects').replaceChildren(expanded ? '收起明细' : n > visible ? '查看全部 ' + n + ' 个项目' : '查看精确用量');
+  $('all-projects').replaceChildren(expanded ? tx('Show less','收起明细') :
+    n > visible ? tx('Show all ' + n + ' projects','查看全部 ' + n + ' 个项目') : tx('Show exact counts','查看精确用量'));
   $('all-projects').insertAdjacentHTML('beforeend',icon('chevron'));
 }
 
@@ -292,8 +315,9 @@ function earliest() {
 function renderPage() {
   start = shift(end, 1-weeks*7);
   last = end > state.today ? state.today : end;
-  const left = start.replaceAll('-', '/');
-  const right = (start.slice(0,4) === last.slice(0,4) ? last.slice(5) : last).replaceAll('-', '/');
+  const sameYear = start.slice(0,4) === last.slice(0,4);
+  const left = tx(sameYear ? monthDay(start) : dateFmt.format(utc(start)),start.replaceAll('-', '/'));
+  const right = tx(dateFmt.format(utc(last)),(sameYear ? last.slice(5) : last).replaceAll('-', '/'));
   text('dates', left + ' – ' + right);
   $('older').disabled = start <= earliest();
   $('newer').disabled = end >= weekEnd(state.today);
@@ -393,7 +417,7 @@ narrow.addEventListener('change', () => {
 
 const plans = { prolite:'Pro Lite', pro:'Pro', plus:'Plus', free:'Free', team:'Team', business:'Business', enterprise:'Enterprise', edu:'Edu' };
 const planName = () => plans[String(state.plan).toLowerCase()] || 'Codex';
-const dateTime = at => new Date(at).toLocaleString('zh-CN', {hour12:false});
+const dateTime = at => new Date(at).toLocaleString(AtlasLocale.locale, {hour12:false});
 const updating = () => !!(state.syncing || state.scanning || state.publishing);
 function oldMirror() {
   if (!state.mirror) return false;
@@ -403,36 +427,40 @@ function oldMirror() {
 }
 let revoked = false, requestError = '', manual = false, feedbackTimer;
 const syncReasons = {
-  signedOut: 'Codex 登录已失效，请在电脑上重新登录。',
-  noBuckets: 'Codex 暂未提供每日记录，请稍后重试。',
-  unavailable: '未能读取账号用量，请检查电脑网络和 Codex 版本。',
-  cli: '电脑未找到 Codex CLI，请检查安装和环境变量。',
-  offline: '电脑暂时无法连接 Codex，请检查网络。'
+  signedOut: tx('Sign in to Codex again on your computer.','Codex 登录已失效，请在电脑上重新登录。'),
+  noBuckets: tx('Codex has no daily records yet. Try again later.','Codex 暂未提供每日记录，请稍后重试。'),
+  unavailable: tx('Could not read account usage. Check your connection and Codex version.',
+    '未能读取账号用量，请检查电脑网络和 Codex 版本。'),
+  cli: tx('Codex CLI was not found. Check the installation and PATH on your computer.',
+    '电脑未找到 Codex CLI，请检查安装和环境变量。'),
+  offline: tx('Your computer cannot reach Codex. Check your connection.','电脑暂时无法连接 Codex，请检查网络。')
 };
 function issue() {
-  if (state.directory) return requestError || state.folderWarning ||
-    (state.compressionErrors ? '部分压缩会话无法读取，用量可能不完整。' : '');
+  if (state.directory) return requestError || (state.folderWarning && AtlasLocale.message(state.folderWarning)) ||
+    (state.compressionErrors ? tx('Some compressed sessions could not be read. Usage may be incomplete.','部分压缩会话无法读取，用量可能不完整。') : '');
   if (state.snapshot) return '';
   if (requestError) return requestError;
-  const account = state.syncError || (!state.syncing && syncReasons[state.status]);
-  const local = state.errors && '部分本机会话读取失败，请检查文件权限。';
-  return [account,local,state.publishError].filter(Boolean).join(' ');
+  const account = state.syncError ? AtlasLocale.message(state.syncError) : !state.syncing && syncReasons[state.status];
+  const local = state.errors && tx('Some local sessions could not be read. Check file permissions.','部分本机会话读取失败，请检查文件权限。');
+  const upload = state.publishError && AtlasLocale.message(state.publishError);
+  return [account,local,upload].filter(Boolean).join(' ');
 }
 function failedRequest(error) {
-  if (error.displayReason) return error.displayReason;
-  if (!navigator.onLine) return '网络已断开，恢复连接后会自动重试。';
-  if (error.name === 'TimeoutError' || error.name === 'AbortError') return '连接超时，请稍后重试。';
-  if (error.status === 403) return '访问被拒绝，请重新打开 Token Atlas。';
-  if (error.status === 404) return '未找到用量接口，请更新电脑版并重新打开。';
-  if (error.status >= 500) return '电脑端服务暂时不可用，请稍后重试。';
-  if (error instanceof SyntaxError) return '用量数据格式异常，请重试。';
-  return state.remote ? '连接不到电脑，请检查当前网络和电脑的共享状态。' :
-    '连接不到本机服务，请重新打开 Token Atlas。';
+  if (error.displayReason) return AtlasLocale.message(error.displayReason);
+  if (!navigator.onLine) return tx('You’re offline. Token Atlas will retry when you reconnect.','网络已断开，恢复连接后会自动重试。');
+  if (error.name === 'TimeoutError' || error.name === 'AbortError') return tx('The connection timed out. Try again later.','连接超时，请稍后重试。');
+  if (error.status === 403) return tx('Access denied. Reopen Token Atlas.','访问被拒绝，请重新打开 Token Atlas。');
+  if (error.status === 404) return tx('Usage service not found. Update and reopen the desktop app.','未找到用量接口，请更新电脑版并重新打开。');
+  if (error.status >= 500) return tx('The desktop service is unavailable. Try again later.','电脑端服务暂时不可用，请稍后重试。');
+  if (error instanceof SyntaxError) return tx('Could not read the usage data. Try again.','用量数据格式异常，请重试。');
+  return state.remote ? tx('Could not connect to your computer. Check your connection and sharing settings.',
+    '连接不到电脑，请检查当前网络和电脑的共享状态。') :
+    tx('Could not connect to the local service. Reopen Token Atlas.','连接不到本机服务，请重新打开 Token Atlas。');
 }
 function confirmUpdate() {
   clearTimeout(feedbackTimer);
-  const time = new Date().toLocaleTimeString('zh-CN',{hour12:false});
-  text('sync-result',state.mirror ? '已读取电脑数据 · ' + dateTime(state.published) : '更新完成 · ' + time);
+  const time = new Date().toLocaleTimeString(AtlasLocale.locale,{hour12:false});
+  text('sync-result',state.mirror ? tx('Desktop data loaded · ','已读取电脑数据 · ') + dateTime(state.published) : tx('Updated · ','更新完成 · ') + time);
   $('sync-feedback').classList.add('visible');
   feedbackTimer = setTimeout(() => {
     $('sync-feedback').classList.remove('visible');
@@ -444,30 +472,32 @@ function renderStatus() {
   const {snapshot, remote, canSwitch} = state;
   const status = $('status');
   const problem = issue();
-  const phase = state.publishing ? '正在上传' : manual ? '正在更新' : '自动更新中';
+  const phase = state.publishing ? tx('Uploading','正在上传') : manual ? tx('Refreshing','正在更新') : tx('Auto refresh','自动更新中');
   const last = state.mirror ? state.published : state.synced;
-  const label = state.directory ? '本地文件夹 · ' + dateTime(state.synced) :
-    state.guest ? '本地文件' : snapshot ? '离线快照' : busy ? phase : problem || (last ?
-    (state.mirror ? '电脑数据截至 ' : state.agent ? '本机读取于 ' : '账号更新于 ') + dateTime(last) : '暂无同步记录');
+  const label = state.directory ? tx('Local folder · ','本地文件夹 · ') + dateTime(state.synced) :
+    state.guest ? tx('Local file','本地文件') : snapshot ? tx('Offline snapshot','离线快照') : busy ? phase : problem || (last ?
+    (state.mirror ? tx('Desktop data as of ','电脑数据截至 ') : state.agent ? tx('Last checked ','本机读取于 ') : tx('Account updated ','账号更新于 ')) + dateTime(last) : tx('No sync history','暂无同步记录'));
   status.dataset.state = snapshot ? 'snapshot' : busy ? 'pending' : problem ? 'stale' : 'ok';
   status.querySelector('span').textContent = snapshot && !state.directory ? label : '';
-  status.title = label + ' · 统计说明';
+  status.title = label + tx(' · About usage',' · 统计说明');
   status.setAttribute('aria-label', status.title);
   const sync = $('sync');
   $('close-file').hidden = !state.guest;
   $('close-file').classList.toggle('folder-live',!!state.directory);
-  text('close-file',state.directory ? '文件夹' : '关闭文件');
+  text('close-file',state.directory ? tx('Folder','文件夹') : tx('Close file','关闭文件'));
   sync.hidden = !!snapshot;
   sync.disabled = busy || !!(state.agents && !state.agent.enabled);
   sync.classList.toggle('working',busy);
   sync.setAttribute('aria-busy',String(busy));
-  const action = busy ? phase : '手动更新';
+  const action = busy ? phase : tx('Refresh','手动更新');
   text('sync-label',action);
-  text('sync-short',busy ? (state.publishing ? '上传中' : '更新中') : '更新');
+  text('sync-short',busy ? (state.publishing ? tx('Uploading','上传中') : tx('Refreshing','更新中')) : tx('Refresh','更新'));
   sync.setAttribute('aria-label',action);
-  sync.title = busy ? phase : state.mirror ? '读取电脑最近上传的用量' : '手动更新用量';
+  sync.title = busy ? phase : state.mirror ? tx('Get the latest usage from your computer','读取电脑最近上传的用量') : tx('Refresh usage','手动更新用量');
   $('retry').disabled = busy;
-  const notice = problem || (oldMirror() ? '电脑数据截至 ' + dateTime(state.published) + '，请打开电脑版同步最新记录。' : '');
+  const notice = problem || (oldMirror() ?
+    tx('Data as of ' + dateTime(state.published) + '. Open the desktop app to sync the latest records.',
+      '电脑数据截至 ' + dateTime(state.published) + '，请打开电脑版同步最新记录。') : '');
   $('sync-error').hidden = !notice;
   $('retry').hidden = !problem || snapshot || !!state.folderWarning && !requestError;
   if ($('sync-reason').textContent !== notice) text('sync-reason',notice);
@@ -476,7 +506,7 @@ function renderStatus() {
   $('profile').hidden = $('profile-separator').hidden = !!(state.agent || snapshot || (remote && !canSwitch));
   text('avatar', state.label?.[0] || 'C');
   text('plan', planName());
-  $('profile').title = state.label || '账号与设备';
+  $('profile').title = state.label || tx('Accounts and devices','账号与设备');
   if (state.agents) window.refreshAgents?.();
 }
 function panel(title) {
@@ -488,39 +518,50 @@ function panel(title) {
   return body;
 }
 function explain() {
-  const body = panel('统计说明');
+  const body = panel(tx('About usage','统计说明'));
   const latest = Object.keys(state.cloud).sort().at(-1);
   const row = record(selected);
   body.append(node('h3', monthDay(selected) + ' · ' + sourceOf(row)));
   if (row.local) {
-    body.append(node('p',deviceSource() + '共计 ' + fmt.format(row.local) + ' Tokens。项目占比按这部分用量计算。'));
+    const amount = fmt.format(row.local);
+    body.append(node('p',tx('Project shares are based on ' + amount + ' ' + tokensUnit(row.local) + ' recorded locally.',
+      deviceSource() + '共计 ' + amount + ' Tokens。项目占比按这部分用量计算。')));
   }
   if (state.agent) {
     const notes = {
-      codex:'按本机 Codex 会话的累计用量计算增量，包含缓存输入。其他设备和普通 ChatGPT 网页对话不在统计范围内。',
-      claude:'按 Claude Code 记录的输入、输出、缓存读取和写入统计。普通聊天和没有用量字段的记录无法计入。',
-      dsh:'按 DSH NEXT 的本地请求用量统计，包含缓存用量。重复的请求记录只计算一次。',
-      workbuddy:'按 WorkBuddy 本地会话索引的请求总量统计。已清理或未写入索引的记录无法计入。'
+      codex:tx('Codex usage comes from changes in local session totals, including cached input. It excludes activity on other devices and regular ChatGPT web chats.',
+        '按本机 Codex 会话的累计用量计算增量，包含缓存输入。其他设备和普通 ChatGPT 网页对话不在统计范围内。'),
+      claude:tx('Claude Code usage includes input, output, cache reads and cache writes. It excludes regular chats and records without token counts.',
+        '按 Claude Code 记录的输入、输出、缓存读取和写入统计。普通聊天和没有用量字段的记录无法计入。'),
+      dsh:tx('DSH NEXT usage includes cached tokens. Each local request counts once, even if it appears in multiple records.',
+        '按 DSH NEXT 的本地请求用量统计，包含缓存用量。重复的请求记录只计算一次。'),
+      workbuddy:tx('WorkBuddy usage comes from request totals in the local session index. Deleted or unindexed records are excluded.',
+        '按 WorkBuddy 本地会话索引的请求总量统计。已清理或未写入索引的记录无法计入。')
     };
-    body.append(node('p',notes[state.agent.id]),node('p','日期按 ' + state.timezone + ' 划分。用途从本地对话中提取，仅供参考。'));
-    if (state.synced) body.append(node('p','最近读取于 ' + dateTime(state.synced)));
+    body.append(node('p',notes[state.agent.id]),node('p',tx(
+      'Dates use the ' + state.timezone + ' time zone. Project summaries come from local conversations and may be incomplete.',
+      '日期按 ' + state.timezone + ' 划分。用途从本地对话中提取，仅供参考。')));
+    if (state.synced) body.append(node('p',tx('Last checked ','最近读取于 ') + dateTime(state.synced)));
     if (issue()) body.append(node('p',issue()));
     return;
   }
-  if (!state.guest && !row.official && row.local) body.append(node('p','账号暂未返回当日用量，先显示电脑上的本地记录。'));
+  if (!state.guest && !row.official && row.local) body.append(node('p',tx('Account usage is still pending for this day. The calendar shows local records for now.',
+    '账号暂未返回当日用量，先显示电脑上的本地记录。')));
   if (state.directory) {
     const info = state.accounts.find(a => a.id === state.account);
-    body.append(node('h3','本地文件夹 · ' + info.count + ' 个会话'),
-      node('p',state.liveFolder ? '只读访问 sessions，每分钟检查新记录。上次读取于 ' + dateTime(state.synced) + '。' :
-        '本次读取了 sessions 中的会话。若有新记录，请关闭后重新选择文件夹。'));
-    if (state.errors) body.append(node('p','部分会话有缺失或无法解析的记录。'));
+    body.append(node('h3',tx('Local folder · ','本地文件夹 · ') + sessionsCount(info.count)),
+      node('p',state.liveFolder ? tx('Token Atlas checks sessions for new records every minute with read-only access. Last checked ',
+        '只读访问 sessions，每分钟检查新记录。上次读取于 ') + dateTime(state.synced) + tx('.','。') :
+        tx('Loaded records from sessions. To read new records, close the folder and select it again.',
+          '本次读取了 sessions 中的会话。若有新记录，请关闭后重新选择文件夹。')));
+    if (state.errors) body.append(node('p',tx('Some session records are incomplete or unreadable.','部分会话有缺失或无法解析的记录。')));
     if (state.accounts.length > 1) {
-      body.append(node('h3','切换本地账号'));
+      body.append(node('h3',tx('Switch local account','切换本地账号')));
       const select = node('select',undefined,'folder-account');
-      select.setAttribute('aria-label','切换本地账号');
+      select.setAttribute('aria-label',tx('Switch local account','切换本地账号'));
       for (const [i,a] of state.accounts.entries()) {
-        const title = a.id === 'legacy' ? '未标明账号' : '账号 ' + (i+1);
-        const option = node('option',title + ' · ' + a.latest + ' · ' + a.count + ' 个会话');
+        const title = a.id === 'legacy' ? tx('Unknown account','未标明账号') : tx('Account ','账号 ') + (i+1);
+        const option = node('option',title + ' · ' + (a.latest ? dateFmt.format(utc(a.latest)) : '—') + ' · ' + sessionsCount(a.count));
         option.value = a.id;
         option.selected = a.id === state.account;
         select.append(option);
@@ -529,59 +570,73 @@ function explain() {
       select.onchange = () => { $('dialog').close(); update(true, select.value); };
       body.append(select);
     }
-    if (state.account === 'legacy') body.append(node('p','旧记录缺少账号信息，只能按文件汇总。'));
-    if (state.folderSaved) body.append(node('p','忘记后会清除本站保存的文件夹和统计缓存。可在浏览器的站点设置里撤销读取权限。'));
-    const forget = node('button',state.folderSaved ? '忘记文件夹并清除缓存' : '关闭文件夹','lock-mirror folder-remove');
+    if (state.account === 'legacy') body.append(node('p',tx('These older records lack account details, so totals are grouped by file.','旧记录缺少账号信息，只能按文件汇总。')));
+    if (state.folderSaved) body.append(node('p',tx('Forgetting the folder clears the saved selection and cached usage for this site. You can revoke read access in your browser’s site settings.',
+      '忘记后会清除本站保存的文件夹和统计缓存。可在浏览器的站点设置里撤销读取权限。')));
+    const forget = node('button',state.folderSaved ? tx('Forget folder and clear cache','忘记文件夹并清除缓存') : tx('Close folder','关闭文件夹'),'lock-mirror folder-remove');
     forget.onclick = async () => {
       try { await window.atlasFolder.disconnect(); }
-      catch (e) { forget.textContent = e.message; }
+      catch (e) { forget.textContent = AtlasLocale.message(e.message); }
     };
     body.append(forget);
     return;
   }
   if (state.guest) {
-    body.append(node('h3','本地文件'),node('p','这份日历仅在本机浏览器中读取文件。关闭文件后，可重新选择要查看的数据。'));
-    if (state.errors) body.append(node('p','部分文件中的记录无法读取，统计可能不完整。'));
+    body.append(node('h3',tx('Local file','本地文件')),node('p',tx('Your browser reads files locally. Close the file to choose another data source.',
+      '这份日历仅在本机浏览器中读取文件。关闭文件后，可重新选择要查看的数据。')));
+    if (state.errors) body.append(node('p',tx('Some records could not be read. Usage may be incomplete.','部分文件中的记录无法读取，统计可能不完整。')));
     return;
   }
   if (!state.snapshot) {
-    body.append(node('h3',state.label ? state.label + ' · ' + planName() : '同步状态'),
-      node('p',state.synced ? '账号更新于 ' + dateTime(state.synced) : '暂无账号同步记录。'));
+    body.append(node('h3',state.label ? state.label + ' · ' + planName() : tx('Sync status','同步状态')),
+      node('p',state.synced ? tx('Account updated ','账号更新于 ') + dateTime(state.synced) : tx('This account has not synced yet.','暂无账号同步记录。')));
     if (issue()) body.append(node('p',issue()));
-    if (latest) body.append(node('p','账号用量已更新至 ' + latest + '。'));
+    if (latest) body.append(node('p',tx('Account usage is current through ' + dateFmt.format(utc(latest)) + '.','账号用量已更新至 ' + latest + '。')));
     if (state.mirror) {
-      body.append(node('p','电脑数据截至 ' + dateTime(state.published) + '。网页每分钟自动检查更新。手动更新会读取电脑最近上传的数据，电脑关机时仍可查看上次记录。'));
-      const lock = node('button','锁定并忘记密钥','lock-mirror');
+      body.append(node('p',tx('Desktop data as of ','电脑数据截至 ') + dateTime(state.published) + tx(
+        '. This page checks for updates every minute. Refresh loads the latest upload, which remains available when your computer is off.',
+        '。网页每分钟自动检查更新。手动更新会读取电脑最近上传的数据，电脑关机时仍可查看上次记录。')));
+      const lock = node('button',tx('Lock and forget key','锁定并忘记密钥'),'lock-mirror');
       lock.onclick = window.lockMirror;
       body.append(lock);
-    } else if (state.published) body.append(node('p','最近上传于 ' + dateTime(state.published) + '。'));
-    if (!state.remote && !state.bound) body.append(node('p','此账号尚未关联本机会话。'));
-  } else body.append(node('p','离线快照 · 数据截至 ' + state.today + '。请在电脑端重新下载以获取更新。'));
+    } else if (state.published) body.append(node('p',tx('Last uploaded ','最近上传于 ') + dateTime(state.published) + tx('.','。')));
+    if (!state.remote && !state.bound) body.append(node('p',tx('This account is not linked to local sessions yet.','此账号尚未关联本机会话。')));
+  } else body.append(node('p',tx('Offline snapshot from ' + dateFmt.format(utc(state.today)) +
+    '. Download a new snapshot from your computer to see the latest data.','离线快照 · 数据截至 ' + state.today + '。请在电脑端重新下载以获取更新。')));
   body.append(
-    node('h3','每日用量'),
-    node('p','优先使用 Codex 账号的每日总量。缺失时使用电脑上的本地记录，两者不会相加。颜色越深，用量越高。'),
-    node('h3','项目与用途'),
-    node('p','项目明细只统计生成这份日历的电脑上的会话，手机和电脑读取同一份概括。项目用量含缓存输入，按 ' + state.timezone + ' 划分日期，合计可能与账号总量不同。')
+    node('h3',tx('Daily usage','每日用量')),
+    node('p',tx('The calendar uses daily Codex account totals when available and falls back to local records otherwise. It never adds the two together. Darker squares indicate higher usage.',
+      '优先使用 Codex 账号的每日总量。缺失时使用电脑上的本地记录，两者不会相加。颜色越深，用量越高。')),
+    node('h3',tx('Projects and summaries','项目与用途')),
+    node('p',tx('Project details cover only sessions on the computer that created this calendar. Mobile and desktop show the same summaries. Usage includes cached input, uses the ' +
+      state.timezone + ' time zone, and may differ from the account total.',
+      '项目明细只统计生成这份日历的电脑上的会话，手机和电脑读取同一份概括。项目用量含缓存输入，按 ' + state.timezone + ' 划分日期，合计可能与账号总量不同。'))
   );
 }
 window.showAccountInfo = explain;
 $('profile').onclick = () => typeof window.openConnections === 'function' ? window.openConnections() : explain();
 $('status').onclick = $('count').onclick = explain;
 $('export').onclick = () => {
-  const body = panel('导出离线快照');
-  body.append(node('p',state.agent ? '将当前 ' + state.agent.name + ' 的本机用量保存为独立 HTML 文件。' :
-      'HTML 快照可离线查看，数据停留在导出时。要在手机上自动更新，请点击头像配对设备。'),
-    node('p','文件包含项目名称和用量，请妥善保管。'));
+  const body = panel(tx('Export offline snapshot','导出离线快照'));
+  body.append(node('p',state.agent ? tx(
+      'Save local usage for ' + state.agent.name + ' as a standalone HTML file.',
+      '将当前 ' + state.agent.name + ' 的本机用量保存为独立 HTML 文件。') :
+      tx('HTML snapshots work offline and show data as of the export date. For automatic updates on your phone, select your profile to pair a device.',
+        'HTML 快照可离线查看，数据停留在导出时。要在手机上自动更新，请点击头像配对设备。')),
+    node('p',tx('Keep this file private. It contains project names and usage.','文件包含项目名称和用量，请妥善保管。')));
   const option = node('label',undefined,'export-option');
   const checkbox = node('input');
   checkbox.type = 'checkbox';
   checkbox.checked = true;
-  option.append(checkbox,'包含项目用途概括');
+  option.append(checkbox,tx('Include project summaries','包含项目用途概括'));
   body.append(option);
-  const link = node('a','下载离线快照');
-  const route = state.exportId ? '/snapshot?source=' + state.exportId : '/snapshot';
+  const link = node('a',tx('Download snapshot','下载离线快照'));
+  const params = new URLSearchParams();
+  if (state.exportId) params.set('source',state.exportId);
+  params.set('lang',tx('en','zh-CN'));
+  const route = '/snapshot?' + params;
   link.href = route;
-  checkbox.onchange = () => { link.href = checkbox.checked ? route : route + (state.exportId ? '&' : '?') + 'brief=1'; };
+  checkbox.onchange = () => { link.href = checkbox.checked ? route : route + '&brief=1'; };
   link.download = 'Token-Atlas-' + (state.agent ? state.agent.id + '-' : '') + state.today + '.html';
   link.onclick = () => $('dialog').close();
   body.append(link);
@@ -634,7 +689,7 @@ async function update(force,account) {
     const switched = next.profileId !== state.profileId;
     const rollover = next.today !== state.today && end === weekEnd(state.today);
     const changed = next.revision !== state.revision || next.today !== state.today || force || requestError ||
-      (oldMirror() && $('weekday').textContent.includes('今天'));
+      (oldMirror() && $('weekday').textContent.includes(tx('Today','今天')));
     const scanChanged = next.scanning !== state.scanning;
     const latest = latestIn(next);
     const followFile = next.directory && (state.account !== next.account ||
@@ -689,9 +744,13 @@ document.addEventListener('visibilitychange', () => document.hidden ? clearTimeo
 window.addEventListener('pageshow', event => { if (event.persisted) update(false); });
 window.addEventListener('online', () => { if (!document.hidden) update(false); });
 if (state.agent && state.snapshot) {
-  document.querySelector('h1').textContent = state.agent.name + ' 用量';
+  document.querySelector('h1').textContent = state.agent.name + tx(' usage',' 用量');
   document.title = 'Token Atlas · ' + state.agent.name;
 }
+AtlasLocale.bindCalendar(() => ({selected,end,weeks,expanded}), prev => {
+  ({selected,end,weeks,expanded} = prev);
+  $('weeks').value = weeks;
+});
 renderStatus();
 renderPage();
 schedule();
