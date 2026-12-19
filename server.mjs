@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { root, load, save } from './lib/storage.mjs';
+import { root, dataRoot, load, save } from './lib/storage.mjs';
+import { agentNames } from './lib/agent-catalog.mjs';
 import { lastAccount, syncAccount } from './lib/account.mjs';
 import { bindCurrentThread, threadScope, dayOf, indexKey, scan, summarize } from './lib/sessions.mjs';
 
@@ -24,10 +25,10 @@ const url = 'http://127.0.0.1:' + port;
 const asset = file => readFileSync(join(root, 'web', file), 'utf8');
 function agentIcons() {
   const rules = [];
-  for (const id of ['codex','claude','dsh','workbuddy']) {
+  for (const id of Object.keys(agentNames)) {
     try {
       // Old agent-icons caches must not mask the new built-in artwork on upgrade.
-      const png = readFileSync(join(root,'.local','custom-agent-icons',id + '.png'));
+      const png = readFileSync(join(dataRoot,'.local','custom-agent-icons',id + '.png'));
       if (png.length < 100000 && png.readUInt32BE() === 0x89504e47) {
         rules.push('.agent-icon.' + id + '{color:transparent;background:white url(data:image/png;base64,' +
           png.toString('base64') + ') center / contain no-repeat}.agent-icon.' + id + ' svg{display:none}');
@@ -336,7 +337,7 @@ if (flags.has('--web-address')) {
 } else if (flags.has('--snapshot')) {
   const p = agents ? null : current();
   if (p?.scope) p.local = await scan(p.scope);
-  writeFileSync(join(root,'Token Atlas.private.html'),html(agents ? localSnapshot() : view(p,false,true)),{mode:0o600});
+  writeFileSync(join(dataRoot,'Token Atlas.private.html'),html(agents ? localSnapshot() : view(p,false,true)),{mode:0o600});
   console.log('Offline snapshot saved.');
 } else {
   const openBrowser = !desktop && flags.has('--open');

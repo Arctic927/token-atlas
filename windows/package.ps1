@@ -1,4 +1,5 @@
 # Build only from reviewed, committed sources. Never zip a running installation.
+param([switch]$Standalone)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root 'dist'
@@ -11,7 +12,7 @@ $allowed = @(
     'web/icon.png', 'web/app.webmanifest'
 )
 $buildFiles = @('windows/Launcher.cpp', 'windows/build.ps1', 'windows/Atlas.manifest',
-                'windows/Atlas.rc', 'windows/QuickStart.txt')
+                'windows/Atlas.rc', 'windows/QuickStart.txt','windows/Standalone.hpp','windows/pack-runtime.ps1')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
@@ -21,10 +22,12 @@ try {
     & git -C $root archive --format=zip "--output=$build" $commit -- @allowed @buildFiles
     if ($LASTEXITCODE -ne 0) { throw 'Cannot archive the current commit.' }
     [IO.Compression.ZipFile]::ExtractToDirectory($build, $source)
-    & (Join-Path $source 'windows\build.ps1') | Out-Null
     # Omit the SDK, build tools and documentation screenshots from the runtime ZIP.
     & git -C $root archive --format=zip "--output=$archive" $commit -- @allowed
     if ($LASTEXITCODE -ne 0) { throw 'Cannot archive the runtime files.' }
+    $options=@{}
+    if ($Standalone) { $options.StandalonePayload=$archive }
+    & (Join-Path $source 'windows\build.ps1') @options | Out-Null
     $zip = [IO.Compression.ZipFile]::Open($archive, 'Update')
     try {
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
@@ -37,9 +40,14 @@ try {
         $zip.Dispose()
     }
     New-Item -ItemType Directory -Path $dist -Force | Out-Null
-    $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-    Copy-Item -LiteralPath $archive -Destination $dist -Force
-    "$hash  Token-Atlas-windows.zip" | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding Ascii
+    $packages=@($archive)
+    if ($Standalone) { $packages+=Join-Path $source 'Token-Atlas-windows-x64.exe' }
+    $sums=foreach ($item in $packages) {
+        Copy-Item -LiteralPath $item -Destination $dist -Force
+        $hash=(Get-FileHash -LiteralPath $item -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $([IO.Path]::GetFileName($item))"
+    }
+    $sums | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding Ascii
     Get-ChildItem -LiteralPath $dist -File | Select-Object Name,Length
 } finally {
     $resolved = (Resolve-Path -LiteralPath $work).Path

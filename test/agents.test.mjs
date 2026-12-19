@@ -11,6 +11,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const day = '2026-05-13';
+const added = ['antigravity','gemini','opencode','qwen','kimi'];
 const timestamp = day+'T12:00:00';
 const line = value => JSON.stringify(value) + '\n';
 const claudeEntry = tokens => line({
@@ -55,6 +56,7 @@ async function sandbox(t) {
         SystemRoot:process.env.SystemRoot,HOME:home,USERPROFILE:home,
         APPDATA:home,LOCALAPPDATA:home,CODEX_HOME:codex,TOKEN_ATLAS_CODEX:cli,
         TOKEN_ATLAS_PORT:String(port),TOKEN_ATLAS_CLAUDE_DIR:claude,
+        ...Object.fromEntries(added.map(id=>['TOKEN_ATLAS_'+id.toUpperCase()+'_DIR',join(home,id)])),
         TOKEN_ATLAS_DSH_DIR:join(home,'dsh'),TOKEN_ATLAS_WORKBUDDY_DIR:join(home,'workbuddy')
       }
     });
@@ -121,7 +123,7 @@ test('local desktop switches sources, refreshes independently and exports only t
   await writeFile(path,claudeEntry(51));
   const {request,action,json,settled} = await start();
   const initial=await json('/api');
-  assert.deepEqual(initial.agents.map(a=>a.id).sort(),['claude','codex','dsh','workbuddy']);
+  assert.deepEqual(initial.agents.map(a=>a.id),['codex','claude','antigravity','gemini','opencode','dsh','workbuddy','qwen','kimi']);
   assert.ok(initial.agents.every(a=>!a.connected));
   assert.equal((await request('/manage',{action:'list'})).status,404);
   const connect={action:'connect',id:'claude'};
@@ -175,6 +177,38 @@ test('local desktop switches sources, refreshes independently and exports only t
     else assert.deepEqual(snapshot.local,refreshed.local);
   }
   assert.deepEqual((await action('select','codex')).local,first.local);
+});
+
+test('new apps stay dim on missing data, and retrying switches only after a successful read',async t => {
+  const {start,root,claude} = await sandbox(t);
+  await mkdir(claude);
+  await writeFile(join(claude,'usage.jsonl'),claudeEntry(51));
+  const {action,settled} = await start();
+  await action('connect','claude');
+  await settled('claude');
+  const selected = await action('select','claude');
+  for (const id of added) {
+    await action('connect',id);
+    const view = await settled(id);
+    assert.deepEqual(view.local,selected.local);
+    const app = view.agents.find(a=>a.id===id);
+    assert.match(app.problem,/未找到本机会话/,id);
+    assert.ok(!app.enabled && !app.connected);
+  }
+  const chats = join(root,'home','qwen','projects','nebula','chats');
+  await mkdir(chats,{recursive:true});
+  const file = join(chats,'conversation.jsonl');
+  await writeFile(file,line({type:'user',timestamp,uuid:'q1'}));
+  await action('connect','qwen');
+  const empty = (await settled('qwen')).agents.find(a=>a.id==='qwen');
+  assert.match(empty.problem,/没有 Token/);
+  assert.ok(!empty.connected && !empty.enabled);
+  await appendFile(file,line({type:'assistant',timestamp,cwd:'/test/Nebula',uuid:'q2',usageMetadata:{totalTokenCount:321}}));
+  await action('connect','qwen');
+  const next = await settled('qwen');
+  assert.deepEqual(next.local,selected.local);
+  assert.equal(next.agents.find(a=>a.id==='qwen').connected,true);
+  assert.equal((await action('select','qwen')).local[day][0].tokens,321);
 });
 
 test('a missing application can retry, persist its connection, and disconnect without changing its logs',async t => {

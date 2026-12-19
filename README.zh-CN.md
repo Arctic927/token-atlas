@@ -1,36 +1,36 @@
 # Token Atlas
 
-[English](README.md)
+[English](README.md) · [下载 Windows x64 版](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe) · [发布记录与校验值](https://github.com/Arctic927/token-atlas/releases) · [从源码启动](#从源码启动)
 
-Token Atlas 是一款轻量的桌面工具，用日历展示 **Codex、Claude Code、DSH NEXT 和 WorkBuddy** 的 Token 用量。
+Token Atlas 是一款轻量的桌面工具，用日历展示九款 AI 应用的 Token 用量。每款应用单独统计，每个方块代表一天，蓝色越深，用量越高。点开任意一天，就能看到当天用了多少 Token、哪些项目占比最高，以及每个项目主要做了什么。
 
-每个方块代表一天，蓝色越深，用量越高。点开任意一天，就能看到当天用了多少 Token、哪些项目占比最高，以及每个项目主要做了什么。每款应用单独统计，数据留在本机。
+**支持的应用**包括 Codex、Claude、Antigravity、Gemini CLI、OpenCode、DSH NEXT、WorkBuddy、Qwen Code 和 Kimi Code。
 
-[下载 Windows x64 版](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows.zip) · [发布记录与校验值](https://github.com/Arctic927/token-atlas/releases) · [从源码启动](#从源码启动) · [反馈问题](https://github.com/Arctic927/token-atlas/issues)
+Token Atlas 读取本机会话记录，无需额外注册账号、填写 API Key 或部署服务器。
 
 ![Token Atlas 主界面，上方为用量日历，下方为所选日期的项目占比和用途概括](docs/zh-CN/preview.png)
 
-上图使用示例数据。选中 12 月 19 日后，可以看到「星野漫游」占当天 Codex 用量的 62.7%，主要用于调整峡谷的漫游镜头。
+所有截图均使用示例数据。
 
 ## 第一次使用
 
-### 安装 Windows 客户端
+### 在 Windows 上打开
 
-1. 在使用这些应用的电脑上安装 [Node.js](https://nodejs.org/en/download)（推荐 24 LTS，22 系列至少需要 22.15）。
-2. 下载 [Token-Atlas-windows.zip](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows.zip)，完整解压到个人可写的文件夹。GitHub 的「Code → Download ZIP」只包含源码。
-3. 双击 `Token Atlas.exe` 打开独立窗口。请保留同目录下的其他文件。如果提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+**下载 [Token-Atlas-windows-x64.exe](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe)，双击即可运行。** 从 v1.7.0 起，单文件版自带 Node.js 24.24.0，无需单独安装。首次启动时，程序会离线解压到 `%LOCALAPPDATA%\Token Atlas`，占用约 92 MB，后续启动直接复用这些文件。
 
-Windows 客户端目前仅提供 x64 版，程序尚未签名。macOS 和 Linux 用户可以[从源码启动](#从源码启动)，在本机浏览器中使用。
+电脑已安装 [Node.js](https://nodejs.org/en/download) 时，也可下载体积更小的 [Windows ZIP 版](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows.zip)。推荐 Node.js 24 LTS，22 系列至少需要 22.15。完整解压到可写的文件夹，双击 `Token Atlas.exe`，请保留同目录下的其他文件。GitHub 的「Code → Download ZIP」只包含源码。
+
+两个 Windows x64 版本均未签名，都使用系统的 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。如有缺失，请按提示安装。macOS 和 Linux 用户可以[从源码启动](#从源码启动)，在本机浏览器中使用。
 
 ### 接入第一个应用
 
-在欢迎页选择你在这台电脑上用过的应用，例如 **Codex**，然后点击 **自动接入**。Token Atlas 会查找本机会话，读取成功后直接打开日历。无需在 Token Atlas 中登录、填写 API Key 或手动选择文件夹。
+在欢迎页选择你在这台电脑上用过的应用，例如 **Codex**，然后点击 **自动接入**。Token Atlas 会查找本机会话，读取成功后直接打开日历。如果没有找到记录，先在对应应用中完成一次会话，再点「重新检测」。
 
 | 选择应用 | 确认接入 |
 | --- | --- |
 | ![首次打开时的应用选择页](docs/zh-CN/first-run.png) | ![点击自动接入，读取本机 Codex 记录](docs/zh-CN/first-connect.png) |
 
-在左上角点击**灰色图标**接入其他应用，点击**彩色图标**切换查看。白色底板标记当前应用，鼠标悬停可查看应用名。
+点击**灰色图标**接入其他应用，点击**彩色图标**切换查看。鼠标悬停可查看应用名。没用过的应用可以跳过。
 
 ### 切换语言
 
@@ -45,7 +45,7 @@ Windows 客户端目前仅提供 x64 版，程序尚未签名。macOS 和 Linux 
 | 查看项目明细 | 悬停方块预览日期和用量，点击后在下方查看当天总量、项目占比和用途概括。默认展示前四个项目，点「查看全部」或「查看精确用量」可展开明细。 |
 | 对比相邻日期 | 选中方块后，用键盘左右方向键逐日切换，上下方向键按行移动。 |
 | 检查数据是否更新 | 点击当天的 Token 总数查看统计方式和最近读取时间。需要立即刷新时，点右上角「手动更新」。 |
-| 导出离线记录 | 点击右上角的下载图标，将当前应用的用量保存为 HTML 快照。可取消勾选「包含项目用途概括」。快照不会自动更新。 |
+| 导出离线记录 | 点击右上角的下载图标，将当前应用的用量保存为 HTML 快照。可取消勾选「包含项目用途概括」。快照支持中英文切换，不会自动更新。 |
 
 ## 常见问题
 
@@ -55,19 +55,24 @@ Windows 客户端目前仅提供 x64 版，程序尚未签名。macOS 和 Linux 
 
 **为什么提示找不到记录？**
 
-先确认你在这台电脑上用对应应用完成过一次会话，再点「重新检测」。例如，接入 Claude 需要有 Claude Code 格式的本地记录。仅使用网页版聊天可能没有可读取的文件。
+应用需要在本机保存含有 Token 计数的会话。例如，接入 Claude 需要兼容 Claude Code 格式的本地记录。仅使用网页版聊天不会生成这些文件。如果记录放在其他目录，请参考下表。
 
 <details>
 <summary>查看默认记录位置和自定义目录</summary>
 
-记录放在其他目录时，将对应环境变量设为本机绝对路径，然后重启程序。`~` 表示当前用户的主目录。
+将对应环境变量设为本机绝对路径，然后重启程序。`~` 表示当前用户的主目录，`*` 表示项目或会话文件夹。
 
-| 应用 | 默认查找位置 | 自定义目录变量 |
+| 应用 | 本机记录 | 自定义目录变量 |
 | --- | --- | --- |
 | Codex | `~/.codex` 下的 `sessions` 和 `archived_sessions` | `CODEX_HOME`，指向 Codex 数据根目录 |
-| Claude Code | `~/.claude/projects` 及 Claude 桌面端的代码会话，也会识别 `CLAUDE_CONFIG_DIR` | `TOKEN_ATLAS_CLAUDE_DIR` |
-| DSH NEXT | `~/.dsh/sessions` 及 `DSH_HOME` 下的 `sessions` | `TOKEN_ATLAS_DSH_DIR` |
-| WorkBuddy | Windows 上的 `%LOCALAPPDATA%\WorkBuddyExtension\Data` | `TOKEN_ATLAS_WORKBUDDY_DIR` |
+| Claude | `~/.claude/projects` 或 `CLAUDE_CONFIG_DIR` 下的 Claude Code JSONL 记录，以及兼容的 Claude 桌面端会话 | `TOKEN_ATLAS_CLAUDE_DIR` |
+| Antigravity | `~/.gemini` 下 `antigravity`、`antigravity-ide` 或 `antigravity-cli` 目录内的 `brain/*/.system_generated/logs/transcript.jsonl` 或 `transcript_full.jsonl`。仅有二进制记录时无法统计。 | `TOKEN_ATLAS_ANTIGRAVITY_DIR`，指向应用目录或 `brain` |
+| Gemini CLI | `~/.gemini/tmp/*/chats` 下的 JSON 快照或 JSONL 日志。`GEMINI_CLI_HOME` 可更改 `.gemini` 的上级目录。 | `TOKEN_ATLAS_GEMINI_DIR` |
+| OpenCode | 优先读取 `~/.local/share/opencode/opencode.db`，没有数据库时读取旧版 `storage/message`。也识别 `XDG_DATA_HOME` 和 `OPENCODE_DB`。 | `TOKEN_ATLAS_OPENCODE_DIR`，指向数据目录 |
+| DSH NEXT | `~/.dsh/sessions` 和 `DSH_HOME` 下 `sessions` 目录中的 JSONL 或 Zstandard 压缩记录 | `TOKEN_ATLAS_DSH_DIR` |
+| WorkBuddy | Windows 上 `%LOCALAPPDATA%\WorkBuddyExtension\Data` 下的请求历史 | `TOKEN_ATLAS_WORKBUDDY_DIR` |
+| Qwen Code | `~/.qwen/projects/*/chats` 及其 `archive` 目录中的 JSONL 记录。也识别 `QWEN_RUNTIME_DIR` 或 `QWEN_HOME`。 | `TOKEN_ATLAS_QWEN_DIR` |
+| Kimi Code | `~/.kimi/sessions` 或 `KIMI_SHARE_DIR/sessions` 下的 `wire.jsonl`。仅有上下文文件时无法统计每一步的用量。 | `TOKEN_ATLAS_KIMI_DIR` |
 
 </details>
 
@@ -83,11 +88,11 @@ Token Atlas 按本机时区统计有用量记录的会话。其他设备上的�
 
 **如何升级？**
 
-先退出旧版，把新版压缩包完整解压到原目录，保留 `.local` 文件夹和原有配置。已接入的应用无需重新配置。
+先退出 Token Atlas。使用单文件版时，直接用新版 EXE 替换旧文件，数据保留在 `%LOCALAPPDATA%\Token Atlas`。使用 ZIP 版时，把新版压缩包完整解压到原目录，保留 `.local` 文件夹。从 ZIP 版首次改用单文件版时，需要重新点一次「自动接入」。
 
 ## 从源码启动
 
-安装 [Git](https://git-scm.com/downloads) 和 Node.js 后，在 Windows、macOS 或 Linux 终端执行以下命令。项目无需安装额外的 npm 依赖。
+安装 [Git](https://git-scm.com/downloads) 和 [Node.js](https://nodejs.org/en/download)（推荐 24 LTS，22 系列至少需要 22.15）后，在 Windows、macOS 或 Linux 终端执行以下命令。项目无需安装额外的 npm 依赖。
 
 ```sh
 git clone https://github.com/Arctic927/token-atlas.git
@@ -102,14 +107,15 @@ node server.mjs --open
 
 - 运行 `node --test` 执行测试。
 - 编译 Windows x64 客户端需要 Visual Studio 2022 或 Build Tools 的 C++ 桌面开发组件和 Windows SDK。在 Windows PowerShell 中运行 `.\windows\build.ps1`。脚本会下载固定版本的 WebView2 SDK 并校验 SHA-256，也可设置 `TOKEN_ATLAS_WEBVIEW2_PACKAGE` 指向本地 nupkg 文件。
-- 运行 `.\windows\package.ps1` 从当前 Git 提交生成 Windows 压缩包和校验值，输出到 `dist`。
-- 默认使用内置矢量图标。Windows 用户如需改用本机应用的原版图标，可运行 `.\windows\local-icons.ps1` 后重启程序。
-- 旧版账号与手机功能可通过 `node server.mjs --classic --open` 启动。旧模式可能恢复之前的共享和上传设置，使用前请查阅 [1.4 版说明](https://github.com/Arctic927/token-atlas/blob/v1.4.0/README.md)。
+- 运行 `.\windows\package.ps1 -Standalone` 从当前 Git 提交生成单文件 EXE、ZIP 和 `SHA256SUMS.txt`，输出到 `dist`。脚本会校验 Node.js 压缩包，也可设置 `TOKEN_ATLAS_NODE_PACKAGE` 指向本地的 `node-v24.24.0-win-x64.zip`。只打包 ZIP 时可去掉 `-Standalone`。
+- 运行 `.\windows\test-standalone.ps1`，使用 WebView2 和模拟会话测试打包后的单文件 EXE。
+- 默认使用内置矢量图标。ZIP 版和源码版可运行 `.\windows\local-icons.ps1`，为部分应用使用本机图标，然后重启程序。
+- 旧版账号与手机功能可通过 `node server.mjs --classic --open` 启动。旧模式可能恢复之前的共享和上传设置，使用前请查阅[旧版网页说明](Web.md)。
 
 </details>
 
 ## 反馈与许可
 
-欢迎通过 [GitHub Issues](https://github.com/Arctic927/token-atlas/issues) 反馈问题或提出建议。请注明操作系统、Node.js 和相关应用的版本，避免公开真实对话、路径或密钥。
+欢迎通过 [GitHub Issues](https://github.com/Arctic927/token-atlas/issues) 反馈问题或提出建议。请注明操作系统、Token Atlas 版本和涉及的应用。使用 ZIP 版或源码版时，请附上 Node.js 版本。请用示例数据，避免公开真实对话、路径或密钥。
 
-Token Atlas 是独立开源项目，采用 [MIT 许可](LICENSE)。使用和分发时请保留版权与许可声明。WebView2 加载器、qrcode-generator 和 fzstd 的许可见[第三方声明](THIRD-PARTY-NOTICES.txt)。
+Token Atlas 是独立开源项目，采用 [MIT 许可](LICENSE)。使用和分发时请保留版权与许可声明。WebView2 加载器、qrcode-generator 和 fzstd 的许可见[第三方声明](THIRD-PARTY-NOTICES.txt)。单文件版内置的 Node.js 许可随运行时一并解压。

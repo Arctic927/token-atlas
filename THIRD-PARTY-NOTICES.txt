@@ -1,3 +1,9 @@
+The standalone Windows executable includes Node.js 24.24.0 (x64).
+https://nodejs.org/dist/v24.24.0/
+The full Node.js license and bundled dependency notices are included with
+node.exe in %LOCALAPPDATA%\Token Atlas\runtime\<version>\LICENSE.
+The lightweight ZIP does not redistribute Node.js.
+
 Microsoft.Web.WebView2 1.0.4402.50 (WebView2LoaderStatic, Windows desktop)
 https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50
 Copyright (C) Microsoft Corporation. All rights reserved.

@@ -10,6 +10,9 @@
 #include <string>
 #include <algorithm>
 #include <utility>
+#ifdef ATLAS_STANDALONE
+#include "Standalone.hpp"
+#endif
 
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
@@ -51,6 +54,7 @@ wstring variable(const wchar_t* name) {
     s.resize(GetEnvironmentVariableW(name,s.data(),n));
     return s;
 }
+#ifndef ATLAS_STANDALONE
 wstring findNode() {
     auto path = variable(L"PATH") + L";";
     for (size_t start=0, end; (end=path.find(L';',start))!=wstring::npos; start=end+1) {
@@ -63,6 +67,7 @@ wstring findNode() {
     }
     return {};
 }
+#endif
 int alert(const wstring& message) {
     MessageBoxW(window,message.c_str(),Title,MB_OK|MB_ICONWARNING|MB_SETFOREGROUND);
     return 1;
@@ -264,11 +269,15 @@ void pollService() {
     if (failed) return;
     if (WaitForSingleObject(server.value,0)!=WAIT_TIMEOUT) {
         fail(ready ? ui(L"The local service stopped. Reopen Token Atlas.",L"本机同步服务已停止，请重新打开 Token Atlas。") :
+#ifdef ATLAS_STANDALONE
+            ui(L"Could not start the local service. Check that the port is free and your user folder is writable.",L"无法启动本机服务。请检查端口是否被占用，以及用户目录是否可写。"));
+#else
             ui(L"Could not start the local service. Extract all files, check your Node.js version and make sure the port is free.",L"本机服务启动失败。请确认已完整解压、Node.js 版本可用，且端口未被其他程序或旧版 Token Atlas 占用。"));
+#endif
         return;
     }
     if (!ready && GetTickCount64()-started>30000) {
-        fail(ui(L"The local service timed out. Check the application files and Node.js installation.",L"本机服务启动超时，请检查本机文件和 Node.js 环境。"));
+        fail(ui(L"The local service timed out. Reopen Token Atlas.",L"本机服务启动超时，请重新打开 Token Atlas。"));
         return;
     }
     // Never navigate to an arbitrary service that occupied the port first.
@@ -395,7 +404,7 @@ int run(HINSTANCE instance,const wchar_t* args) {
     if (!snapshot) {
         instanceLock.value=CreateMutexW(nullptr,FALSE,(L"Local\\"+className).c_str());
         if (instanceLock.value && GetLastError()==ERROR_ALREADY_EXISTS) {
-            for (int i=0;i<40;++i) {
+            for (int i=0;i<160;++i) {
                 if (auto other=FindWindowW(className.c_str(),Title)) {
                     DWORD pid;
                     GetWindowThreadProcessId(other,&pid);
@@ -408,18 +417,45 @@ int run(HINSTANCE instance,const wchar_t* args) {
             return alert(ui(L"Token Atlas is starting or closing. Try again in a moment.",L"已有 Token Atlas 正在启动或退出，请稍后再试。"));
         }
     }
+    PWSTR data=nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&data)))
+        return snapshot ? 1 : alert(ui(L"Could not locate the local app data folder.",L"找不到本机应用数据目录。"));
+    wstring userDir=wstring(data)+L"\\Token Atlas";
+    CoTaskMemFree(data);
+#ifdef ATLAS_STANDALONE
+    const auto custom=variable(L"TOKEN_ATLAS_PORTABLE_DATA");
+    if (!custom.empty()) {
+        if (custom.size()<4 || custom[1]!=L':' || custom[2]!=L'\\') return 1;
+        userDir=custom;
+    }
+#endif
     if (!snapshot) {
-        PWSTR data=nullptr;
-        if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&data))) return alert(ui(L"Could not locate the local app data folder.",L"找不到本机应用数据目录。"));
-        profile=wstring(data)+L"\\Token Atlas\\WebView2\\"+port;
-        CoTaskMemFree(data);
+        profile=userDir+L"\\WebView2\\"+port;
         languageFile=profile+L"\\atlas-ui.ini";
         chinese=GetPrivateProfileIntW(L"UI",L"Chinese",0,languageFile.c_str())==1;
+        LPWSTR runtime=nullptr;
+        const HRESULT available=GetAvailableCoreWebView2BrowserVersionString(nullptr,&runtime);
+        const bool present=SUCCEEDED(available) && runtime && *runtime;
+        CoTaskMemFree(runtime);
+        if (!present) {
+            if (MessageBoxW(nullptr,ui(L"Token Atlas needs Microsoft Edge WebView2. Open Microsoft's download page?",
+                                      L"此电脑缺少 Microsoft Edge WebView2。是否打开微软官方下载页？"),
+                           Title,MB_YESNO|MB_ICONINFORMATION)==IDYES)
+                ShellExecuteW(nullptr,L"open",L"https://developer.microsoft.com/microsoft-edge/webview2/",nullptr,nullptr,SW_SHOWNORMAL);
+            return 1;
+        }
     }
+#ifdef ATLAS_STANDALONE
+    wstring node;
+    if (!standalone::initialize(userDir,base,node))
+        return snapshot ? 1 : alert(ui(L"Could not prepare Token Atlas. Check free disk space and permissions, then reopen the app.",
+                                       L"无法准备运行文件，请检查磁盘空间和用户目录权限后重新打开。"));
+#else
     auto node=findNode();
     if (node.empty()) return snapshot ? 1 : alert(ui(L"Node.js was not found. Install Node.js 24 LTS or Node.js 22.15 or later in the 22.x series.",L"找不到 Node.js，请安装 Node.js 24 LTS 或 22.15 以上的 22 系列版本。"));
     if (GetFileAttributesW((base+L"\\server.mjs").c_str())==INVALID_FILE_ATTRIBUTES)
         return snapshot ? 1 : alert(ui(L"Extract the entire ZIP. Keep server.mjs, lib and web next to Token Atlas.exe.",L"请完整解压 Token Atlas，保留同目录中的 server.mjs、lib 和 web 文件。"));
+#endif
     if (snapshot) {
         if (!startService(node,true)) return 1;
         WaitForSingleObject(server.value,INFINITE);
@@ -447,7 +483,7 @@ int run(HINSTANCE instance,const wchar_t* args) {
         nullptr,nullptr,instance,nullptr);
     if (!window) return alert(ui(L"Could not create the Token Atlas window.",L"无法创建应用窗口。"));
     DwmSetWindowAttribute(window,DWMWA_CAPTION_COLOR,&Surface,sizeof(Surface));
-    if (!startService(node,false)) return alert(ui(L"Could not start Node.js. Check the installation and file permissions.",L"无法启动 Node.js，请检查安装和文件权限。"));
+    if (!startService(node,false)) return alert(ui(L"Could not start the local service. Check file permissions.",L"无法启动本机服务，请检查文件权限。"));
     started=GetTickCount64();
     SetTimer(window,1,40,nullptr);
     show(phone);

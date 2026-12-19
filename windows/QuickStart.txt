@@ -1,14 +1,24 @@
-Token Atlas for Windows x64
+Token Atlas v1.7.0 for Windows x64 · ZIP edition
 
-1. Install Node.js 24 LTS. Extract the entire ZIP to a writable folder.
+This ZIP uses your installed Node.js. For a single EXE with Node.js included,
+download Token-Atlas-windows-x64.exe from the latest release.
+https://github.com/Arctic927/token-atlas/releases/latest
+
+1. Install Node.js 24 LTS (or 22.15+ in the 22.x series).
+   Extract the entire ZIP to a writable folder. Keep all files together.
 2. Open Token Atlas.exe. Use the globe in the upper right to switch between
    English and Simplified Chinese. Your choice is saved on this computer.
-3. Choose Codex, Claude, DSH NEXT or WorkBuddy and select Connect automatically.
-   Complete a session in the app first if Token Atlas cannot find any records.
+3. Choose an app and select Connect automatically. If no records are found,
+   complete a session in that app on this computer, then choose Try again.
 4. Click a colored icon to switch apps or a gray icon to connect another app.
    Hover over a square for a preview. Click it for the day's project breakdown.
 5. Select Refresh to check for updates now. The calendar also checks for new
    sessions on startup and while the window is visible.
+
+Supported apps
+
+Codex, Claude, Antigravity, Gemini CLI, OpenCode, DSH NEXT, WorkBuddy,
+Qwen Code, and Kimi Code. You can leave unused apps gray.
 
 Privacy and storage
 
@@ -21,12 +31,34 @@ sessions stay intact. Keep .local and exported snapshots private.
 
 Troubleshooting
 
-If the desktop window cannot start, check Node.js and the Microsoft Edge
-WebView2 Evergreen Runtime. Download the runtime from Microsoft if needed.
+If the window cannot start, check Node.js and the Microsoft Edge WebView2
+Evergreen Runtime. Download the runtime from Microsoft if needed.
 https://developer.microsoft.com/microsoft-edge/webview2/
+
+When upgrading the ZIP, quit Token Atlas, extract into the same folder and
+keep .local. If you switch to the single EXE, reconnect your apps once.
+See the README for session locations and custom folders.
+https://github.com/Arctic927/token-atlas#common-questions
 
 简体中文
 
-点击右上角的地球图标，选择「简体中文」。首次使用时，选择在这台电脑上用过的应用，
-点击「自动接入」。点击彩色图标切换应用，点击灰色图标接入其他应用。
-点击日历方块查看当天详情。升级时请保留 .local 目录，不要公开会话缓存或离线快照。
+ZIP 版需要本机已安装 Node.js，推荐 24 LTS，22 系列至少需要 22.15。
+也可从上方发布页下载自带 Node.js 的单文件版 Token-Atlas-windows-x64.exe。
+
+1. 将 ZIP 完整解压到可写的文件夹，双击 Token Atlas.exe。
+   若提示缺少 WebView2，请通过上方微软链接安装。
+2. 点击右上角的地球图标，选择「简体中文」。
+3. 选择在这台电脑上用过的应用，点击「自动接入」。若未找到记录，
+   先在对应应用中完成一次会话，再点「重新检测」。
+4. 点击彩色图标切换应用，点击灰色图标接入其他应用。
+   悬停日历方块可预览，点击查看当天的项目明细。
+5. 程序启动时和窗口可见时会检查新记录，也可点击「手动更新」。
+
+程序仅读取已接入应用的本机会话，不上传对话。接入 Claude 需要 Claude Code
+格式的记录。网页聊天、其他设备的活动和缺少 Token 计数的请求可能无法统计。
+在「管理接入」中断开应用可清除对应的统计缓存，原始会话会保留。
+请勿公开 .local 目录或离线快照。
+
+升级 ZIP 版时，退出程序后解压到原目录，保留 .local。改用单文件版时需重新接入。
+记录位置和自定义目录的设置见中文版说明。
+https://github.com/Arctic927/token-atlas/blob/main/README.zh-CN.md

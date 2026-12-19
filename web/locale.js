@@ -50,7 +50,9 @@ window.AtlasLocale = (() => {
 
   // Translate only known status strings from the local service, never user data.
   const messages = new Map([
-    ['未找到本机会话目录，请先在这台电脑上使用该应用。','No local session folder found. Use this app on this computer first.'],
+    ['未找到本机会话。请确认已安装该应用，在这台电脑上完成一次对话后再试。','No local sessions found. Check that the app is installed and complete a conversation on this computer, then try again.'],
+    ['找到了本机会话，但记录中没有 Token 用量。请完成一次有用量记录的对话后再试。','Local sessions found, but they contain no token counts. Try again after completing a conversation that records usage.'],
+    ['找到了本地记录，但暂不支持读取这种格式的用量。','Local records found. Token Atlas cannot read usage from this format yet.'],
     ['没有找到支持的会话记录，使用该应用后再试。','No supported sessions found. Complete a session in the app, then try again.'],
     ['没有读取权限，请检查本机会话目录的权限。','Access denied. Check the permissions on the session folder.'],
     ['磁盘空间不足，无法更新缓存。','Not enough disk space to update the cache.'],

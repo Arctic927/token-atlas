@@ -1,3 +1,4 @@
+param([string]$StandalonePayload)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $cache = Join-Path $root '.local'
@@ -81,19 +82,28 @@ $file.Write([int]22)
 $file.Write($png.ToArray())
 $file.Dispose()
 $png.Dispose()
-$target = Join-Path $root 'Token Atlas.exe'
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    & rc.exe /nologo /i $work /fo "$work\Atlas.res" Atlas.rc
+  $targets=@('Token Atlas.exe')
+  if ($StandalonePayload) {
+    & (Join-Path $PSScriptRoot 'pack-runtime.ps1') -Work $work -AppZip $StandalonePayload
+    $targets+='Token-Atlas-windows-x64.exe'
+  }
+  foreach ($filename in $targets) {
+    $target=Join-Path $root $filename
+    $defines=@()
+    if ($filename -ne 'Token Atlas.exe') { $defines=@('/DATLAS_STANDALONE') }
+    & rc.exe /nologo @defines /i $work /fo "$work\Atlas.res" Atlas.rc
     if ($LASTEXITCODE -ne 0) { throw "Resource compiler returned $LASTEXITCODE" }
     & cl.exe /nologo /std:c++17 /utf-8 /EHsc /O1 /MT /guard:cf /DNDEBUG /DUNICODE /D_UNICODE `
-        /I $work "/Fo$work\Launcher.obj" "/Fe$work\Atlas.exe" Launcher.cpp `
+        @defines /I $work "/Fo$work\Launcher.obj" "/Fe$work\Atlas.exe" Launcher.cpp `
         /link /SUBSYSTEM:WINDOWS /MANIFEST:NO /OPT:REF /OPT:ICF /GUARD:CF `
         "$work\Atlas.res" "$work\WebView2LoaderStatic.lib" ole32.lib shell32.lib shlwapi.lib `
         user32.lib advapi32.lib gdi32.lib dwmapi.lib winhttp.lib version.lib comctl32.lib ws2_32.lib comdlg32.lib
     if ($LASTEXITCODE -ne 0) { throw "Compiler returned $LASTEXITCODE" }
     Copy-Item -LiteralPath "$work\Atlas.exe" -Destination $target -Force
+    Get-Item -LiteralPath $target | Select-Object Name, Length
+  }
 } finally {
     Pop-Location
 }
-Get-Item -LiteralPath $target | Select-Object Name, Length

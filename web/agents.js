@@ -5,8 +5,13 @@
   const info = {
     codex:['Codex',t('Find Codex sessions and archives on this computer and group usage by day and project.','自动查找这台电脑上的 Codex 会话和归档，按日期和项目统计用量。'),'CODEX_HOME'],
     claude:['Claude',t('Read Claude Code projects and compatible desktop sessions. Cloud chats with no local usage records are excluded.','读取 Claude Code 的本机项目和桌面端的标准代码会话。普通云端聊天没有本机计数时不会计入。'),'TOKEN_ATLAS_CLAUDE_DIR'],
+    antigravity:['Antigravity',t('Find Antigravity desktop, IDE and CLI transcripts with token counts. Older binary sessions are not supported.','自动查找 Antigravity 桌面版、IDE 和 CLI 的会话日志。仅支持含用量的文本记录，暂不支持旧版二进制会话。'),'TOKEN_ATLAS_ANTIGRAVITY_DIR'],
+    gemini:['Gemini CLI',t('Find project chats saved by Gemini CLI on this computer. Gemini web chats are excluded.','自动查找 Gemini CLI 保存的本地项目会话，不含 Gemini 网页对话。'),'TOKEN_ATLAS_GEMINI_DIR'],
+    opencode:['OpenCode',t('Read usage from the local OpenCode database or earlier JSON message files.','从本机 OpenCode 数据库或旧版 JSON 消息中读取用量。'),'TOKEN_ATLAS_OPENCODE_DIR'],
     dsh:['DSH NEXT',t('Find local DSH NEXT sessions, including the folder specified by DSH_HOME.','自动查找 DSH NEXT 会话，包括 DSH_HOME 指向的自定义目录。'),'TOKEN_ATLAS_DSH_DIR'],
-    workbuddy:['WorkBuddy',t('Read token counts and project names from the local WorkBuddy session index.','从本机的 WorkBuddy 会话索引读取请求用量和项目名称。'),'TOKEN_ATLAS_WORKBUDDY_DIR']
+    workbuddy:['WorkBuddy',t('Read token counts and project names from the local WorkBuddy session index.','从本机的 WorkBuddy 会话索引读取请求用量和项目名称。'),'TOKEN_ATLAS_WORKBUDDY_DIR'],
+    qwen:['Qwen Code',t('Find project conversations with token counts saved locally by Qwen Code.','自动查找千问 Qwen Code 在本机保存的项目会话和用量，不含千问网页对话。'),'TOKEN_ATLAS_QWEN_DIR'],
+    kimi:['Kimi Code',t('Read token usage events from Kimi Code CLI sessions on this computer.','从这台电脑的 Kimi Code CLI 会话日志读取用量，不含 Kimi 网页对话。'),'TOKEN_ATLAS_KIMI_DIR']
   };
   const find = id => state.agents.find(a => a.id === id);
   // Draw every mark on the same grid so it stays readable at 26–48 CSS pixels.
@@ -22,13 +27,20 @@
         .map(([angle,r,w]) => `<path transform="rotate(${angle})"
           d="M-.52 .5 L${-w} ${1.4-r} q0-1.4 ${w}-1.4 t${w} 1.4 L.6 .5Z"/>`).join('') +
       '<circle r="3.6"/></g>',
+    antigravity: '<path fill="white" d="M3 23.4C9 21.2 9.1 5.8 16 5.8S23 21.2 29 23.4v2.2c-8.9-.4-9.8-13-13-13s-4.1 12.6-13 13Z"/>',
+    gemini: '<path fill="white" d="M16 2.6C17.3 10.9 21.1 14.7 29.4 16 21.1 17.3 17.3 21.1 16 29.4 14.7 21.1 10.9 17.3 2.6 16 10.9 14.7 14.7 10.9 16 2.6Z"/>',
+    opencode: '<path fill="white" fill-rule="evenodd" d="M6 5h20v22H6zM11 10h10v12H11z"/><path fill="#92939d" d="M11 15h10v7H11z"/>',
     dsh: `<path stroke="white" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round"
       d="M7.5 26.5 10 17.6C6.1 13.4 6.4 7.9 8.4 5c.44-.64 1.16-.6 1.78-.12l6.18 6
          C21.7 11.6 25 14.1 27 17c.9 1.2.3 1.9-1 1.9H16.8c-1.93 0-2.6.93-2.16 2.6l1.5 5"/>`,
     workbuddy: '<g transform="rotate(-25 16 16)" fill="white">' +
       '<path d="M5.7 11 7.9 5q.45-1.1 1.5-.6l3.6 1.7a30 30 0 0 1 6 0l3.6-1.7q1.05-.5 1.5.6l2.2 6Q16 9 5.7 11Z"/>' +
       '<path d="M4.3 17c0-2.6 1.5-4.1 4.4-4.4a63 63 0 0 1 14.6 0c2.9.3 4.4 1.8 4.4 4.4v2.2c0 5.1-3.7 7.4-11.7 7.4S4.3 24.3 4.3 19.2Z"/>' +
-      '<path d="M11.6 17.4v3.4m8.8-3.4v3.4" stroke="var(--badge)" stroke-width="3.1" stroke-linecap="round"/></g>'
+      '<path d="M11.6 17.4v3.4m8.8-3.4v3.4" stroke="var(--badge)" stroke-width="3.1" stroke-linecap="round"/></g>',
+    qwen: '<g fill="white" stroke="white" stroke-width=".55" stroke-linejoin="round">' +
+      [0,120,240].map(angle => `<path transform="rotate(${angle} 16 16)" d="M4 9H12L16 2.25 19.35 8H15.5L13 12.4H10L13.5 18.5H9.5Z"/>`).join('') + '</g>',
+    kimi: '<path fill="white" d="M6 6h4.8v8.2c4.9 0 8-3.6 9.2-8.2h5c-.7 4.5-3.1 8-6.6 10.2L26 26h-6l-6-7.8-3.2.6V26H6Z"/>' +
+      '<circle fill="#51a1ff" cx="24.3" cy="5.8" r="3.6" stroke="var(--badge)" stroke-width="1.7"/>'
   };
   const mark = a => {
     const img = node('span',undefined,'agent-icon ' + a.id);
@@ -75,13 +87,14 @@
     btn.dataset.agent = a.id;
     btn.append(mark(a));
     buttons.set(a.id,btn);
+    if (a.id === 'dsh') nav.append(node('span',undefined,'agent-divider'));
     nav.append(btn);
   }
   function settings() {
     const body = panel(t('Manage apps','管理接入'));
     const list = node('div',undefined,'agent-list');
     for (const a of state.agents) {
-      const entry = button('',() => configure(a.id),'agent-entry');
+      const entry = button('',() => configure(a.id),'agent-entry' + (a.connected ? ' connected' : ''));
       const label = a.scanning ? t('Reading','读取中') : a.problem ? t('Retry','需重试') : a.connected ? t('Connected','已接入') : t('Not connected','未接入');
       entry.append(mark(a),node('strong',a.name),node('span',label));
       entry.insertAdjacentHTML('beforeend',icon('chevron'));
@@ -114,9 +127,11 @@
     } else {
       body.append(node('p',t('No sign-in or API key required. Token Atlas reads your sessions locally without uploading or modifying them.','无需登录或填写 API Key。会话只在本机读取，不会上传或修改。')));
       if (a.problem) {
-        body.append(node('p',AtlasLocale.message(a.problem),'agent-problem'),
+        const help = node('details',undefined,'agent-path');
+        help.append(node('summary',t('Using a custom folder?','记录保存在其他位置？')),
           node('p',t('If you store sessions elsewhere, set ' + env + ' to that folder and restart Token Atlas.',
             '若记录存放在其他位置，可设置环境变量 ' + env + ' 后重新打开程序。')));
+        body.append(node('p',AtlasLocale.message(a.problem),'agent-problem'),help);
       }
       const connect = button(a.scanning ? t('Reading…','正在读取…') : a.problem ? t('Try again','重新检测') : t('Connect automatically','自动接入'),() => {
         connect.disabled = true;
