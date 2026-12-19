@@ -48,7 +48,7 @@ test('desktop service follows the tray pipe and never opens an occupied port', a
   const url = 'http://127.0.0.1:' + port;
   const signal = AbortSignal.timeout(10000);
   function run(...args) {
-    const child = spawn(process.execPath,['server.mjs','--desktop',...args],{
+    const child = spawn(process.execPath,['server.mjs','--classic','--desktop',...args],{
       cwd:dir, windowsHide:true,
       env:{ HOME:dir, USERPROFILE:dir, CODEX_HOME:home, TOKEN_ATLAS_CODEX:mock,
         TOKEN_ATLAS_PORT:String(port), SystemRoot:process.env.SystemRoot }

@@ -1,0 +1,186 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { setTimeout as wait } from 'node:timers/promises';
+
+const day = '2026-05-13';
+const timestamp = day+'T12:00:00';
+const line = value => JSON.stringify(value) + '\n';
+const claudeEntry = tokens => line({
+  type:'assistant',timestamp,cwd:'/demo/Luna',
+  message:{id:randomUUID(),role:'assistant',usage:{input_tokens:tokens},
+    content:[{type:'text',text:'完成了月相日历的移动端适配。'}]}
+});
+
+async function sandbox(t) {
+  const root = await mkdtemp(join(tmpdir(),'atlas-agents-'));
+  const home = join(root,'home'), codex = join(home,'codex'), claude = join(home,'claude');
+  const cli = join(home,'unexpected.mjs'), sentinel = join(home,'unexpected-call');
+  let child;
+  async function stop() {
+    if (!child || child.exitCode !== null || child.signalCode !== null) return;
+    const closed = once(child,'close',{signal:AbortSignal.timeout(5000)});
+    child.stdin.end();
+    try { assert.deepEqual(await closed,[0,null]); }
+    finally { if (child.exitCode === null) child.kill(); }
+  }
+  t.after(async () => {
+    try {
+      await stop();
+      await assert.rejects(readFile(sentinel),{code:'ENOENT'});
+    } finally { await rm(root,{recursive:true,force:true,maxRetries:5}); }
+  });
+  for (const name of ['server.mjs','lib','web']) {
+    await cp(new URL('../'+name,import.meta.url),join(root,name),{recursive:true});
+  }
+  await mkdir(codex,{recursive:true});
+  // A local-only calendar must never invoke an account CLI, even on manual refresh.
+  await writeFile(cli,"import {writeFileSync} from 'node:fs'; writeFileSync(new URL('./unexpected-call',import.meta.url),'called');");
+  async function start() {
+    const probe = createServer();
+    probe.listen(0,'127.0.0.1');
+    await once(probe,'listening');
+    const {port} = probe.address();
+    await new Promise(resolve => probe.close(resolve));
+    const signal = AbortSignal.timeout(15000);
+    child = spawn(process.execPath,['server.mjs','--desktop'],{
+      cwd:root,windowsHide:true,env:{
+        SystemRoot:process.env.SystemRoot,HOME:home,USERPROFILE:home,
+        APPDATA:home,LOCALAPPDATA:home,CODEX_HOME:codex,TOKEN_ATLAS_CODEX:cli,
+        TOKEN_ATLAS_PORT:String(port),TOKEN_ATLAS_CLAUDE_DIR:claude,
+        TOKEN_ATLAS_DSH_DIR:join(home,'dsh'),TOKEN_ATLAS_WORKBUDDY_DIR:join(home,'workbuddy')
+      }
+    });
+    const output = createInterface({input:child.stdout,signal})[Symbol.asyncIterator]();
+    assert.equal((await output.next()).value,'atlas:ready');
+    assert.equal((await output.next()).value,'atlas:background=0');
+    const request = (path,body,headers={'X-Atlas':'1'}) => fetch('http://127.0.0.1:'+port+path,{
+      signal,method:body ? 'POST' : 'GET',headers:{...headers,'Content-Type':'application/json'},
+      body:body ? JSON.stringify(body) : undefined
+    });
+    async function json(path,body) {
+      const response = await request(path,body);
+      assert.equal(response.status,200);
+      return response.json();
+    }
+    const action = (action,id,handle) => json('/agents',{action,id,handle});
+    async function settled(id) {
+      for (;;) {
+        const state = await json('/api');
+        if (!state.agents.find(a=>a.id===id).scanning) return state;
+        await wait(20);
+      }
+    }
+    return {request,action,json,settled};
+  }
+  return {start,stop,codex,claude};
+}
+
+test('local desktop switches sources, refreshes independently and exports only the active calendar',async t => {
+  const {start,codex,claude} = await sandbox(t);
+  for (const [folder,project,account,at,count] of [
+    ['sessions','Orion','sample',timestamp,713],
+    ['archived_sessions','Ceres','second','2026-05-12T12:00:00',270]
+  ]) {
+    const id=randomUUID(), sessions=join(codex,folder);
+    await mkdir(sessions);
+    await writeFile(join(sessions,'rollout-'+id+'.jsonl'),[
+      {type:'session_meta',timestamp:at,payload:{id,cwd:'/demo/'+project,creator_account_id:account,creator_user_id:'local'}},
+      {type:'event_msg',timestamp:at,payload:{type:'token_count',info:{total_token_usage:{total_tokens:count}}}}
+    ].map(line).join(''));
+  }
+  await mkdir(claude);
+  const path=join(claude,'usage.jsonl');
+  await writeFile(path,claudeEntry(51));
+  const {request,action,json,settled} = await start();
+  const initial=await json('/api');
+  assert.deepEqual(initial.agents.map(a=>a.id).sort(),['claude','codex','dsh','workbuddy']);
+  assert.ok(initial.agents.every(a=>!a.connected));
+  assert.equal((await request('/manage',{action:'list'})).status,404);
+  const connect={action:'connect',id:'claude'};
+  assert.equal((await request('/agents',connect,{})).status,403);
+  assert.equal((await request('/agents',connect,{'X-Atlas':'1',Origin:'https://example.test'})).status,403);
+  assert.equal((await request('/agents',{action:'select',id:'claude'})).status,400);
+  assert.equal((await request('/agents',{action:'connect',id:'../file'})).status,400);
+  await action('connect','codex');
+  const first=await settled('codex');
+  assert.equal(first.agent.id,'codex');
+  assert.equal(first.local[day][0].tokens,713);
+  assert.equal(first.workspaces.length,2);
+  assert.doesNotMatch(JSON.stringify(first),/Ceres/);
+  assert.equal((await request('/agents',{action:'workspace',id:'codex',handle:'invalid'})).status,400);
+  const second=await action('workspace','codex',first.workspaces[1].handle);
+  assert.equal((await request('/snapshot?source='+first.exportId)).status,409);
+  assert.equal(second.local['2026-05-12'][0].tokens,270);
+  assert.doesNotMatch(JSON.stringify(second),/Orion/);
+  await action('workspace','codex',first.workspaces[0].handle);
+  await action('connect','claude');
+  const connected=await settled('claude');
+  assert.equal(connected.agent.id,'codex');
+  assert.deepEqual(connected.local,first.local);
+  assert.doesNotMatch(JSON.stringify(connected),/Luna/);
+  const other=await action('select','claude');
+  assert.equal((await request('/snapshot?source='+first.exportId)).status,409);
+  assert.equal((await request('/snapshot?source='+other.exportId+'&brief=1')).status,200);
+  assert.equal(other.local[day][0].tokens,51);
+  await appendFile(path,claudeEntry(12));
+  await json('/api',{});
+  const refreshed=await settled('claude');
+  assert.equal(refreshed.local[day][0].tokens,63);
+  assert.equal(refreshed.local[day][0].name,'Luna');
+  assert.ok(refreshed.local[day][0].summary);
+  assert.deepEqual(refreshed.cloud,{});
+  assert.doesNotMatch(JSON.stringify(refreshed),/Orion|\/demo\//);
+  for (const brief of [false,true]) {
+    const response=await request(brief ? '/snapshot?brief=1' : '/snapshot');
+    assert.match(response.headers.get('Content-Disposition'),/Token-Atlas-claude-/);
+    const html=await response.text();
+    assert.doesNotMatch(html,/Orion|Ceres|\/demo\//);
+    const snapshot=JSON.parse(html.match(/<script[^>]*id="state"[^>]*>([^<]+)<\/script>/)[1]);
+    assert.equal(snapshot.snapshot,true);
+    assert.equal(snapshot.agent.id,'claude');
+    for (const key of ['agents','profileId','workspaces']) assert.ok(!(key in snapshot));
+    if (brief) assert.deepEqual(snapshot.local[day],[{name:'Luna',tokens:63}]);
+    else assert.deepEqual(snapshot.local,refreshed.local);
+  }
+  assert.deepEqual((await action('select','codex')).local,first.local);
+});
+
+test('a missing application can retry, persist its connection, and disconnect without changing its logs',async t => {
+  const {start,stop,claude} = await sandbox(t);
+  const app=await start();
+  await app.action('connect','claude');
+  const failed=(await app.settled('claude')).agents.find(a=>a.id==='claude');
+  assert.ok(failed.problem);
+  assert.equal(failed.connected,false);
+  await mkdir(claude);
+  const path=join(claude,'session.jsonl'), contents=claudeEntry(37);
+  await writeFile(path,contents);
+  await app.action('connect','claude');
+  const retried=(await app.settled('claude')).agents.find(a=>a.id==='claude');
+  assert.equal(retried.connected,true);
+  assert.equal(retried.problem,'');
+  await app.action('select','claude');
+  await stop();
+  const next=await start();
+  const resumed=await next.settled('claude');
+  assert.equal(resumed.agent.id,'claude');
+  assert.equal(resumed.local[day][0].tokens,37);
+  await next.json('/api',{});
+  const cleared=await next.action('disconnect','claude');
+  assert.equal(cleared.agents.find(a=>a.id==='claude').enabled,false);
+  assert.deepEqual(cleared.local,{});
+  assert.equal(await readFile(path,'utf8'),contents);
+  await stop();
+  const reopened=await start();
+  const empty=await reopened.json('/api');
+  assert.ok(empty.agents.every(a=>!a.connected));
+  assert.deepEqual(empty.local,{});
+});

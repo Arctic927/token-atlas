@@ -15,14 +15,34 @@ import { siteInfo,siteAccess,exportSite,configure,enabledSites,publish,stopPubli
 
 const flags = new Set(process.argv.slice(2));
 const desktop = flags.has('--desktop');
+// The desktop calendar is fully local. Legacy site and account commands retain
+// their own routing and never see the agent table, including in exported data.
+const localAgents = !['--classic','--web','--web-sync','--web-address','--bind'].some(f=>flags.has(f));
+const agents = localAgents ? (await import('./lib/agents.mjs')).createAgents() : null;
 const port = Number(process.env.TOKEN_ATLAS_PORT || 43721);
 const url = 'http://127.0.0.1:' + port;
 const asset = file => readFileSync(join(root, 'web', file), 'utf8');
+function agentIcons() {
+  const rules = [];
+  for (const id of ['codex','claude','dsh','workbuddy']) {
+    try {
+      const png = readFileSync(join(root,'.local','agent-icons',id + '.png'));
+      if (png.length < 100000 && png.readUInt32BE() === 0x89504e47) {
+        rules.push('.agent-icon.' + id + '{color:transparent;background:white url(data:image/png;base64,' +
+          png.toString('base64') + ') center / contain no-repeat}.agent-icon.' + id + ' svg{display:none}');
+      }
+    } catch { /* The built-in pictogram is available without any local cache. */ }
+  }
+  return rules.join('\n');
+}
 const template = offline => asset('index.html')
   .replace('<!-- MOBILE -->',offline ? '' : '<link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/app.webmanifest">')
   .replace('/* SHEET */', () => asset('style.css') + (offline ? '' : '\n' + asset('connections.css')))
   .replace('/* SCRIPT */', () => asset('app.js') + (offline ? '' : '\n;\n' + asset('connections.js')));
-const liveTemplate = template(false);
+const liveTemplate = localAgents ? asset('index.html')
+  .replace('<!-- MOBILE -->','')
+  .replace('/* SHEET */',() => asset('style.css') + '\n' + asset('agents.css') + '\n' + agentIcons())
+  .replace('/* SCRIPT */',() => asset('app.js') + '\n;\n' + asset('agents.js')) : template(false);
 let offlineTemplate;
 
 const profiles = new Map();
@@ -37,7 +57,7 @@ function lookup(id) {
   return profiles.get(id);
 }
 const current = () => lookup(active);
-const links = createDevices({lookup,refresh,view,html,localOnly:true});
+const links = !localAgents && createDevices({lookup,refresh,view,html,localOnly:true});
 let background;
 function reportBackground(sites) {
   if (!desktop) return;
@@ -213,6 +233,11 @@ async function manage(req,res) {
   return json(res,{ok:true});
 }
 
+function localSnapshot() {
+  const {agents:list,workspaces,profileId,exportId,...state} = agents.view();
+  return {...state,snapshot:true,scanning:false,agent:{name:state.agent.name,id:state.agent.id}};
+}
+
 async function serve(req,res) {
   if (req.headers.host !== '127.0.0.1:' + port) return deny(res);
   if (desktopEntry(req,res)) return;
@@ -220,6 +245,29 @@ async function serve(req,res) {
       req.headers['sec-fetch-site'] === 'cross-site') return deny(res);
   if (mobileAsset(req,res)) return;
   if (req.method === 'GET' && req.url === '/health') return respond(res,200,'text/plain','token-atlas');
+  if (agents) {
+    if (req.method === 'GET' && req.url === '/') {
+      agents.refresh();
+      return respond(res,200,'text/html',html(agents.view()));
+    }
+    if (req.method === 'GET' && /^\/snapshot(?:\?|$)/.test(req.url)) {
+      const query = new URL(req.url,url).searchParams;
+      if (query.has('source') && query.get('source') !== agents.view().exportId)
+        return respond(res,409,'text/plain','应用或工作区已切换，请重新导出。');
+      const state = localSnapshot();
+      res.setHeader('Content-Disposition','attachment; filename="Token-Atlas-' + state.agent.id + '-' + state.today + '.html"');
+      return respond(res,200,'text/html',html(state,query.get('brief') === '1'));
+    }
+    if (req.headers['x-atlas'] !== '1') return deny(res);
+    if (req.url === '/api' && ['GET','POST'].includes(req.method)) {
+      agents.refresh(req.method === 'POST');
+      return json(res,agents.view());
+    }
+    if (req.method === 'POST' && req.url === '/agents') {
+      return json(res,await agents.action(await readJSON(req,2048)));
+    }
+    return respond(res,404,'text/plain','Not found');
+  }
   if (req.method === 'GET' && req.url === '/') {
     refresh(current());
     return respond(res,200,'text/html',html(view(current())));
@@ -278,9 +326,9 @@ if (flags.has('--web-address')) {
   if (!a.key || !bindCurrentThread(a.key)) throw new Error('无法将本次 Codex 会话关联到当前登录账号。');
   console.log('本机会话已关联。');
 } else if (flags.has('--snapshot')) {
-  const p = current();
-  if (p.scope) p.local = await scan(p.scope);
-  writeFileSync(join(root,'Token Atlas.private.html'),html(view(p,false,true)),{mode:0o600});
+  const p = agents ? null : current();
+  if (p?.scope) p.local = await scan(p.scope);
+  writeFileSync(join(root,'Token Atlas.private.html'),html(agents ? localSnapshot() : view(p,false,true)),{mode:0o600});
   console.log('已生成离线快照。');
 } else {
   const openBrowser = !desktop && flags.has('--open');
@@ -310,6 +358,11 @@ if (flags.has('--web-address')) {
     }
     console.log(desktop ? 'atlas:ready' : 'Token Atlas  ' + url);
     if (openBrowser) launch();
+    if (agents) {
+      if (desktop) console.log('atlas:background=0');
+      agents.refresh();
+      return;
+    }
     refresh(current());
     void links.resume().then(() => reportBackground());
     // Only the opted-in local account gets background reads and uploads.

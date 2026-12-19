@@ -191,7 +191,7 @@ bool configureView(ICoreWebView2Controller* ctrl) {
             CoTaskMemFree(raw);
             auto path=url.substr(0,url.find(L'#'));
             return args->put_Cancel(path!=address && path!=address+L"snapshot" &&
-                                    path!=address+L"snapshot?brief=1");
+                                    path.rfind(address+L"snapshot?",0)!=0);
         }).Get(),&token))) return false;
     if (FAILED(view->add_NewWindowRequested(Callback<ICoreWebView2NewWindowRequestedEventHandler>(
         [](ICoreWebView2*,ICoreWebView2NewWindowRequestedEventArgs* args)->HRESULT {
@@ -271,9 +271,11 @@ void pollService() {
                 background=true;
                 addTray();
             } else if (line=="atlas:background=0") {
+                // Only a window previously hidden to the tray needs closing.
+                // A new process can also be launched with SW_HIDE.
+                if (background && !IsWindowVisible(window)) PostMessageW(window,WM_CLOSE,0,0);
                 background=false;
                 removeTray();
-                if (!IsWindowVisible(window)) PostMessageW(window,WM_CLOSE,0,0);
             }
         }
         if (buffer.size()>1024) buffer.clear();

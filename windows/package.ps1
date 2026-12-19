@@ -6,7 +6,7 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('token-atlas-build-' + [guid]::New
 $source = Join-Path $work 'source'
 $archive = Join-Path $work 'Token-Atlas-windows.zip'
 $allowed = @(
-    'LICENSE', 'Web.md', 'THIRD-PARTY-NOTICES.txt', 'package.json', 'server.mjs',
+    'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'package.json', 'server.mjs', 'windows/local-icons.ps1',
     'lib/*.mjs', 'web/*.js', 'web/*.css', 'web/index.html', 'web/join.html',
     'web/icon.png', 'web/app.webmanifest'
 )

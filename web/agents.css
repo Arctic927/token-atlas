@@ -1,0 +1,112 @@
+.header-row { gap:12px; height:auto; padding-block:18px 10px; }
+.agents { display:flex; align-items:center; }
+.agent-tab { position:relative; color:var(--ink); }
+.agent-icon { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; overflow:hidden; flex-shrink:0; background:#151c29; }
+.agent-icon.claude { background:#d97752; }
+.agent-icon.dsh { background:#edf2ff; }
+.agent-icon.workbuddy { background:linear-gradient(145deg,#0add97,#00ac9c); }
+.agent-icon svg { width:100%; height:100%; stroke:none; }
+.header-row .agents {
+  gap:5px; padding:4px; border-radius:19px;
+  background:#e8ecf3; box-shadow:inset 0 1px 2px #1e39690a;
+}
+.header-row .agent-tab {
+  width:49px; height:44px; border-radius:15px;
+  transition:background .18s,box-shadow .18s;
+}
+.header-row .agent-tab:hover { background:#ffffff80; }
+.header-row .agent-tab[aria-pressed=true] {
+  background:white; box-shadow:0 1px 2px #1c2c5012,0 3px 8px #1c2c5010;
+}
+.agent-tab .agent-icon { transition:transform .18s,opacity .18s,filter .18s; }
+.agent-tab:not(.connected) .agent-icon { filter:grayscale(1); opacity:.5; }
+.agent-tab:is(:hover,:focus-visible) .agent-icon { opacity:1; transform:scale(1.055); }
+.agent-tab:active .agent-icon { transform:scale(.94); }
+.agent-tab.reading::before {
+  content:''; position:absolute; width:34px; height:34px;
+  border:2px solid #a6bffd; border-top-color:var(--blue); border-radius:50%;
+  animation:spin .85s linear infinite;
+}
+.header-row .agent-tab::after {
+  content:attr(data-name); position:absolute; z-index:8; top:calc(100% + 10px); left:50%;
+  pointer-events:none; opacity:0; transform:translate(-50%,-3px);
+  background:#18233a; color:white; padding:6px 11px; border-radius:9px;
+  box-shadow:0 4px 16px #1b2c4d16; font-size:13px; font-weight:550; white-space:nowrap;
+  transition:opacity .12s,transform .12s;
+}
+.header-row .agent-tab:is(:hover,:focus-visible)::after { opacity:1; transform:translate(-50%,0); transition-delay:.28s; }
+.tools { gap:6px; }
+#manage-agents { background:white; box-shadow:var(--shadow); }
+.heading { margin:14px 0 18px; }
+.heading h1 { font-size:27px; letter-spacing:-.7px; }
+.agent-list { margin-top:16px; background:#f4f6fa; border-radius:16px; padding:0 14px; }
+.agent-entry { width:100%; justify-content:flex-start; gap:12px; padding:15px 0; font-size:15px; }
+.agent-entry+.agent-entry { border-top:1px solid var(--line); }
+.agent-entry strong { margin-right:auto; font-weight:600; }
+.agent-entry > svg { width:15px; }
+.agent-entry span:last-of-type,.agent-entry > svg { color:var(--blue); }
+.agent-about { display:flex; align-items:center; gap:16px; padding:16px; background:#f4f6fa; border-radius:16px; margin-block:16px; }
+.agent-about .agent-icon { width:46px; height:46px; border-radius:13px; font-size:24px; }
+#dialog .agent-about p { margin:0; }
+.agent-primary,.agent-space { margin-top:20px; width:100%; border-radius:14px; padding:13px; font-weight:600; }
+.agent-primary { background:var(--blue); color:white; }
+.agent-primary:hover { background:#0658d6; }
+.agent-primary:disabled { opacity:.7; }
+.agent-primary.remove { background:#ca3131; }
+.agent-space { background:var(--tint); color:#1546a0; border:0; }
+.agent-unlink { margin:auto; margin-top:12px; min-height:38px; width:100%; }
+.agent-unlink,.agent-problem { color:#bd2929; }
+
+/* Reuse the same switcher as the first-launch picker. Only this view has names. */
+.no-agent header,.no-agent .heading,.no-agent .stats,.no-agent .board,.no-agent #sync-error { display:none; }
+.agent-empty { display:grid; place-items:center; min-height:calc(100dvh - 28px); padding:24px 0; }
+.agent-welcome {
+  width:min(620px,100%); padding:45px 36px 34px; border-radius:30px;
+  text-align:center; box-shadow:0 14px 60px #2748770a,0 3px 10px #132f5805;
+}
+.agent-welcome .brand { justify-content:center; font-size:20px; letter-spacing:-.65px; }
+.agent-welcome h2 { font-size:28px; letter-spacing:-.8px; margin:28px 0; }
+.agent-welcome .agents { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.agent-welcome .agent-tab {
+  padding:20px 0 16px; border-radius:20px; background:#f4f6fa; flex-direction:column;
+  border:1px solid transparent; gap:14px; transition:background .18s,border-color .18s;
+}
+.agent-welcome .agent-tab::after { content:attr(data-name); font-size:15px; font-weight:600; letter-spacing:-.15px; }
+.agent-welcome .agent-icon { width:48px; height:48px; border-radius:14px; }
+.agent-welcome .agent-tab:not(.connected) .agent-icon { opacity:.75; }
+.agent-welcome .agent-tab:is(:hover,:focus-visible) { background:#eff5ff; border-color:#c5dafe; }
+.agent-welcome .agent-tab:is(:hover,:focus-visible) .agent-icon { opacity:1; filter:none; }
+.agent-welcome .agent-tab.reading::before { width:54px; height:54px; top:15px; }
+.agent-private { display:flex; justify-content:center; gap:7px; align-items:center; margin-top:30px; font-size:14px; color:#344762; }
+.agent-private svg { color:var(--blue); }
+/* Leave the calendar heading unobstructed while identifying an app. */
+@media (min-width:766px) {
+  .header-row .agents { position:relative; }
+  .header-row .agent-tab { position:static; }
+  .header-row .agent-tab::after { top:50%; left:calc(100% + 12px); transform:translate(-3px,-50%); }
+  .header-row .agent-tab:is(:hover,:focus-visible)::after { transform:translate(0,-50%); }
+}
+@media (max-width:650px) {
+  .tools { gap:2px; }
+  .tools #sync { min-width:86px; }
+  .tools #sync-label { display:none; }
+  .tools #sync-short { display:inline; }
+  .agent-welcome { max-width:410px; padding:32px 22px; }
+  .agent-welcome h2 { font-size:23px; margin:20px 0; }
+  .agent-welcome .agents { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:500px) {
+  .header-row { flex-wrap:wrap; }
+  .tools { margin-left:auto; }
+  .header-row .agents { gap:1px; }
+  .header-row .agent-tab { width:41px; height:40px; }
+  .header-row .agent-icon { width:26px; height:26px; }
+}
+@media(max-height:850px) and (min-width:766px) {
+  .header-row { padding-block:12px 6px; }
+  .heading { margin:8px 0 14px; }
+  .heading h1 { font-size:24px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .agent-tab,.agent-tab .agent-icon,.header-row .agent-tab::after { transition:none; }
+}

@@ -32,12 +32,12 @@ function metric(id, count, suffix = '') {
 }
 
 // Imported logs may be months old. Open the last populated day straight away.
-const latestIn = view => view.guest && [...Object.keys(view.local),...Object.keys(view.cloud)]
+const latestIn = view => (view.guest || view.agent) && [...Object.keys(view.local),...Object.keys(view.cloud)]
   .filter(day => day <= view.today).sort().at(-1);
 let latestImported = latestIn(state);
 let selected = latestImported || state.today;
 let weeks = Number($('weeks').value);
-let end = weekEnd(selected), start, last, entries, cuts;
+let end = weekEnd(selected), start, last, entries, cuts, peakTokens;
 let expanded = false, requestPending = false, timer;
 const palette = ['#1764ef','#5991fa','#8bb6fd','#5666e1','#7a88fa','#82a4e6'];
 const deviceSource = () => state.guest ? '文件记录' : state.remote ? '电脑记录' : '本机记录';
@@ -50,10 +50,12 @@ function record(date) {
 }
 function level(n) {
   if (!n) return 0;
+  if (state.agent && n === peakTokens) return 6;
   const index = cuts.findIndex(c => n <= c);
   return index < 0 ? 6 : index + 1;
 }
 function sourceOf(row) {
+  if (state.agent) return state.agent.name + ' · 本机';
   if (state.guest) return row.tokens == null ? '无用量记录' : '本地文件';
   if (row.official) return 'Codex 账号';
   if (row.local) return deviceSource();
@@ -65,7 +67,7 @@ function renderStats() {
   const peak = active.reduce((best,x) => x.tokens > (best?.tokens || 0) ? x : best, null);
   const totals = entries.map(x => x.tokens ?? 0);
   const hasData = entries.some(x => x.tokens != null);
-  metric('sum', hasData ? totals.reduce(add,0) : null);
+  metric('sum', hasData ? totals.reduce(add,0) : state.agent?.connected && !state.errors ? 0 : null);
   metric('days', active.length, '天');
   metric('max', peak?.tokens);
   $('peak-day').hidden = !peak;
@@ -94,6 +96,7 @@ function renderStats() {
   $('trend').title = '区间用量走势';
   $('bars').title = '每' + (groups === 1 ? '' : groups) + '周活跃天数';
   const values = active.map(x => x.tokens).sort((a,b) => a-b);
+  peakTokens = values.at(-1);
   cuts = [1,2,3,4,5].map(k => values[Math.max(0,Math.ceil(values.length*k/6)-1)]);
   const swatches = [];
   for (let i = 0; i <= 6; i++) {
@@ -251,7 +254,9 @@ function renderDetail() {
   if (!n) {
     const empty = node('div', undefined, 'empty');
     empty.innerHTML = icon('device');
-    empty.append(node('p', state.scanning ? '正在整理项目…' : row.tokens ? '当天暂无项目明细' : '当天暂无使用记录'));
+    empty.append(node('p', state.scanning ? '正在整理项目…' :
+      state.agent && !Object.keys(state.local).length ? state.agent.name + ' 暂无可统计的 Token 记录' :
+      row.tokens ? '当天暂无项目明细' : '当天暂无使用记录'));
     projects.append(empty);
   }
   const visible = 4;
@@ -443,7 +448,7 @@ function renderStatus() {
   const last = state.mirror ? state.published : state.synced;
   const label = state.directory ? '本地文件夹 · ' + dateTime(state.synced) :
     state.guest ? '本地文件' : snapshot ? '离线快照' : busy ? phase : problem || (last ?
-    (state.mirror ? '电脑数据截至 ' : '账号更新于 ') + dateTime(last) : '暂无同步记录');
+    (state.mirror ? '电脑数据截至 ' : state.agent ? '本机读取于 ' : '账号更新于 ') + dateTime(last) : '暂无同步记录');
   status.dataset.state = snapshot ? 'snapshot' : busy ? 'pending' : problem ? 'stale' : 'ok';
   status.querySelector('span').textContent = snapshot && !state.directory ? label : '';
   status.title = label + ' · 统计说明';
@@ -453,7 +458,7 @@ function renderStatus() {
   $('close-file').classList.toggle('folder-live',!!state.directory);
   text('close-file',state.directory ? '文件夹' : '关闭文件');
   sync.hidden = !!snapshot;
-  sync.disabled = busy;
+  sync.disabled = busy || !!(state.agents && !state.agent.enabled);
   sync.classList.toggle('working',busy);
   sync.setAttribute('aria-busy',String(busy));
   const action = busy ? phase : '手动更新';
@@ -468,10 +473,11 @@ function renderStatus() {
   if ($('sync-reason').textContent !== notice) text('sync-reason',notice);
   if (busy || problem) $('sync-feedback').classList.remove('visible');
   $('export').hidden = !!(snapshot || remote);
-  $('profile').hidden = $('profile-separator').hidden = !!(snapshot || (remote && !canSwitch));
+  $('profile').hidden = $('profile-separator').hidden = !!(state.agent || snapshot || (remote && !canSwitch));
   text('avatar', state.label?.[0] || 'C');
   text('plan', planName());
   $('profile').title = state.label || '账号与设备';
+  if (state.agents) window.refreshAgents?.();
 }
 function panel(title) {
   hideTip();
@@ -488,6 +494,18 @@ function explain() {
   body.append(node('h3', monthDay(selected) + ' · ' + sourceOf(row)));
   if (row.local) {
     body.append(node('p',deviceSource() + '共计 ' + fmt.format(row.local) + ' Tokens。项目占比按这部分用量计算。'));
+  }
+  if (state.agent) {
+    const notes = {
+      codex:'按本机 Codex 会话的累计用量计算增量，包含缓存输入。其他设备和普通 ChatGPT 网页对话不在统计范围内。',
+      claude:'按 Claude Code 记录的输入、输出、缓存读取和写入统计。普通聊天和没有用量字段的记录无法计入。',
+      dsh:'按 DSH NEXT 的本地请求用量统计，包含缓存用量。重复的请求记录只计算一次。',
+      workbuddy:'按 WorkBuddy 本地会话索引的请求总量统计。已清理或未写入索引的记录无法计入。'
+    };
+    body.append(node('p',notes[state.agent.id]),node('p','日期按 ' + state.timezone + ' 划分。用途从本地对话中提取，仅供参考。'));
+    if (state.synced) body.append(node('p','最近读取于 ' + dateTime(state.synced)));
+    if (issue()) body.append(node('p',issue()));
+    return;
   }
   if (!state.guest && !row.official && row.local) body.append(node('p','账号暂未返回当日用量，先显示电脑上的本地记录。'));
   if (state.directory) {
@@ -551,7 +569,8 @@ $('profile').onclick = () => typeof window.openConnections === 'function' ? wind
 $('status').onclick = $('count').onclick = explain;
 $('export').onclick = () => {
   const body = panel('导出离线快照');
-  body.append(node('p','HTML 快照可离线查看，数据停留在导出时。要在手机上自动更新，请点击头像配对设备。'),
+  body.append(node('p',state.agent ? '将当前 ' + state.agent.name + ' 的本机用量保存为独立 HTML 文件。' :
+      'HTML 快照可离线查看，数据停留在导出时。要在手机上自动更新，请点击头像配对设备。'),
     node('p','文件包含项目名称和用量，请妥善保管。'));
   const option = node('label',undefined,'export-option');
   const checkbox = node('input');
@@ -560,9 +579,10 @@ $('export').onclick = () => {
   option.append(checkbox,'包含项目用途概括');
   body.append(option);
   const link = node('a','下载离线快照');
-  link.href = '/snapshot';
-  checkbox.onchange = () => { link.href = checkbox.checked ? '/snapshot' : '/snapshot?brief=1'; };
-  link.download = 'Token-Atlas-' + state.today + '.html';
+  const route = state.exportId ? '/snapshot?source=' + state.exportId : '/snapshot';
+  link.href = route;
+  checkbox.onchange = () => { link.href = checkbox.checked ? route : route + (state.exportId ? '&' : '?') + 'brief=1'; };
+  link.download = 'Token-Atlas-' + (state.agent ? state.agent.id + '-' : '') + state.today + '.html';
   link.onclick = () => $('dialog').close();
   body.append(link);
 };
@@ -576,7 +596,8 @@ for (const dialog of [$('dialog'),sheet]) dialog.addEventListener('click', e => 
 function schedule() {
   clearTimeout(timer);
   if (state.snapshot || document.hidden) return;
-  timer = setTimeout(() => update(false), state.mirror || state.directory ? 60000 : updating() && !requestError ? 900 : 30000);
+  timer = setTimeout(() => update(false), state.mirror || state.directory ? 60000 :
+    (updating() || state.agents?.some(a=>a.scanning)) && !requestError ? 750 : 30000);
 }
 async function fetchView(force,account) {
   if (state.directory) return window.atlasFolder.refresh(account);
@@ -593,17 +614,23 @@ async function fetchView(force,account) {
   if (!res.ok) throw Object.assign(new Error('http'),{status:res.status});
   return res.json();
 }
+let viewGeneration = 0;
 async function update(force,account) {
   if ((state.snapshot && !(state.directory && account)) || requestPending || revoked) return;
   clearTimeout(timer);
   if (force) manual = true;
   const recovering = !!issue();
   const started = performance.now();
+  const generation = viewGeneration;
   requestPending = true;
   renderStatus();
   try {
     const next = await fetchView(force,account);
-    if (revoked) return;
+    if (revoked || generation !== viewGeneration) return;
+    if (state.agents) {
+      window.applyAgentView(next,force || !!requestError);
+      return;
+    }
     const switched = next.profileId !== state.profileId;
     const rollover = next.today !== state.today && end === weekEnd(state.today);
     const changed = next.revision !== state.revision || next.today !== state.today || force || requestError ||
@@ -637,12 +664,14 @@ async function update(force,account) {
     } else if (changed) renderPage();
     else if (scanChanged && !state.local[selected]?.length) renderDetail();
   } catch (e) {
+    if (generation !== viewGeneration) return;
     requestError = failedRequest(e);
     state = { ...state, syncing:false, scanning:false, publishing:false };
   } finally {
     // Keep the visual feedback perceptible even when local reads finish instantly.
     const delay = (manual ? 480 : 320) - (performance.now() - started);
     if (!updating() && !revoked && delay > 0) await new Promise(resolve => setTimeout(resolve,delay));
+    if (generation !== viewGeneration) return;
     requestPending = false;
     if (!revoked && $('status')) {
       if (!updating()) {
@@ -659,6 +688,10 @@ $('close-file').onclick = () => state.directory ? explain() : location.reload();
 document.addEventListener('visibilitychange', () => document.hidden ? clearTimeout(timer) : update(false));
 window.addEventListener('pageshow', event => { if (event.persisted) update(false); });
 window.addEventListener('online', () => { if (!document.hidden) update(false); });
+if (state.agent && state.snapshot) {
+  document.querySelector('h1').textContent = state.agent.name + ' 用量';
+  document.title = 'Token Atlas · ' + state.agent.name;
+}
 renderStatus();
 renderPage();
 schedule();
