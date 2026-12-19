@@ -37,7 +37,7 @@ function agentIcons() {
   }
   return rules.join('\n');
 }
-const calendarScript = ['project-locale.js','locale.js','app.js'].map(asset).join('\n;\n');
+const calendarScript = ['project-locale.js','locale.js',...(localAgents ? ['agent-icons.js'] : []),'app.js'].map(asset).join('\n;\n');
 const template = offline => asset('index.html')
   .replace('<!-- MOBILE -->',offline ? '' : '<link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/app.webmanifest">')
   .replace('/* SHEET */', () => asset('style.css') + (offline ? '' : '\n' + asset('connections.css')))
@@ -107,7 +107,7 @@ function view(p, remote = false, snapshot = false) {
   };
 }
 function html(state, brief = false, language = 'en') {
-  if (brief) {
+  if (brief && state.agent?.id !== 'overview') {
     state.redacted = true;
     state.local = Object.fromEntries(Object.entries(state.local).map(([date, projects]) =>
       [date, projects.map(({name, tokens}) => ({name, tokens}))]));
@@ -241,7 +241,7 @@ async function manage(req,res) {
 }
 
 function localSnapshot() {
-  const {agents:list,workspaces,profileId,exportId,...state} = agents.view();
+  const {agents:list,overview,workspaces,profileId,exportId,...state} = agents.view();
   return {...state,snapshot:true,scanning:false,agent:{name:state.agent.name,id:state.agent.id}};
 }
 

@@ -2,13 +2,13 @@
 
 [简体中文](README.zh-CN.md) · [Download for Windows x64](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe) · [Releases and checksums](https://github.com/Arctic927/token-atlas/releases) · [Run from source](#run-from-source)
 
-Token Atlas is a lightweight desktop app that shows how you spend tokens across nine AI tools. Each app has its own calendar. Darker squares mean higher usage. Pick a day to see the exact count, each project's share, and a short summary of the work.
+Token Atlas is a lightweight desktop app that shows how you spend tokens across nine AI tools. The overview combines your connected apps into a single calendar. Pick a day to see the total and each app's share. Click an app to see its projects and a short summary of the work.
 
 **Supported apps** include Codex, Claude, Antigravity, Gemini CLI, OpenCode, DSH NEXT, WorkBuddy, Qwen Code, and Kimi Code.
 
 Token Atlas reads session records on your computer. You don't need a separate account, an API key, or a server.
 
-![A Codex calendar with a daily breakdown by project](docs/preview.png)
+![Daily token totals with a breakdown by app](docs/overview.png)
 
 All screenshots use sample data.
 
@@ -16,7 +16,7 @@ All screenshots use sample data.
 
 ### Open on Windows
 
-**Download [Token-Atlas-windows-x64.exe](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe) and double-click it.** Starting with v1.7.0, the single EXE includes Node.js 24.24.0. On first launch it unpacks the app and runtime offline into `%LOCALAPPDATA%\Token Atlas` (about 92 MB). Later launches reuse those files.
+**Download [Token-Atlas-windows-x64.exe](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe) and double-click it.** The EXE includes Node.js 24.24.0. On first launch it unpacks the app and runtime offline into `%LOCALAPPDATA%\Token Atlas` and reuses them on later launches. Allow about 92 MB for unpacking. On supported NTFS drives, v1.8.0 uses Windows compression to reduce the runtime to around 43 MB on disk. The EXE, WebView2 profile and usage cache take additional space.
 
 Already have [Node.js](https://nodejs.org/en/download)? You can use the smaller [Windows ZIP](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows.zip). We recommend Node.js 24 LTS. For 22.x, use 22.15 or later. Extract the entire archive to a writable folder and open `Token Atlas.exe`. Keep the other files next to it. GitHub's **Code → Download ZIP** contains source code only.
 
@@ -31,6 +31,14 @@ Choose an app you've used on this computer and click **Connect automatically**. 
 | ![First launch with nine supported apps](docs/first-run.png) | ![Codex connection dialog](docs/first-connect.png) |
 
 Click a gray icon to connect another app. Click a colored icon to switch calendars. Hover over an icon to see its name. You can leave unused apps gray.
+
+### Compare apps
+
+Select **Overview**, the blue grid to the left of Codex. Each square shows combined usage for one day. The breakdown lists the exact counts and percentages, highest first. Click a row to open that app's projects for the same day. Click **Overview** again to return.
+
+![A single app's daily breakdown by project](docs/preview.png)
+
+Overview uses the selected Codex workspace and each app's own token counts. If an app cannot refresh, a notice identifies any cached or missing usage. Overview snapshots include daily totals by app and exclude project names and summaries.
 
 ### Change the language
 
@@ -51,7 +59,7 @@ English is the default. Select the globe in the upper right of the welcome scree
 
 **What happens if I don't open Token Atlas for a few days?**
 
-The next time you open it, Token Atlas restores your last app, displays cached results, and picks up new records that are still on disk. It checks the current app about every 30 seconds while the calendar is visible. Closing the desktop window stops the app.
+Token Atlas restores the last calendar, displays cached results and picks up new records still on disk. It checks the current app about every 30 seconds while the calendar is visible. Overview checks all connected apps in small batches. Closing the desktop window stops the app.
 
 **Why can't I connect an app?**
 

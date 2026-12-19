@@ -68,6 +68,20 @@ test('fresh installs use English, remember Chinese and restore the calendar on l
   assert.equal(tab.open().locale.locale,'en-US');
 });
 
+test('language switches preserve valid ranges for other calendars without including session details',() => {
+  const tab = session();
+  const range = {weeks:12,end:'2026-05-17',selected:'2026-04-24'};
+  const first = tab.open();
+  first.locale.bindCalendar(()=>({...range,memory:{
+    overview:range,claude:{...range,weeks:8},codex:{...range,weeks:0},qwen:{...range,selected:'2025-04-23'}
+  }}),()=>assert.fail());
+  first.switchTo('zh-CN');
+  const cn = tab.open();
+  let view;
+  cn.locale.bindCalendar(()=>{},value=>{view=value;});
+  assert.deepEqual(JSON.parse(JSON.stringify(view.memory)),{overview:range,claude:{...range,weeks:8}});
+});
+
 test('offline snapshots start in the exported language without changing app preferences',() => {
   const tab = session({language:'zh-CN',exportLanguage:'en'});
   const first = tab.open();

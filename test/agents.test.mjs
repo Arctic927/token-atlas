@@ -14,8 +14,8 @@ const day = '2026-05-13';
 const added = ['antigravity','gemini','opencode','qwen','kimi'];
 const timestamp = day+'T12:00:00';
 const line = value => JSON.stringify(value) + '\n';
-const claudeEntry = tokens => line({
-  type:'assistant',timestamp,cwd:'/demo/Luna',
+const claudeEntry = (tokens,project='Luna',at=timestamp) => line({
+  type:'assistant',timestamp:at,cwd:'/demo/'+project,
   message:{id:randomUUID(),role:'assistant',usage:{input_tokens:tokens},
     content:[{type:'text',text:'完成了月相日历的移动端适配。'}]}
 });
@@ -76,7 +76,8 @@ async function sandbox(t) {
     async function settled(id) {
       for (;;) {
         const state = await json('/api');
-        if (!state.agents.find(a=>a.id===id).scanning) return state;
+        const agent = id === 'overview' ? state.overview : state.agents.find(a=>a.id===id);
+        if (!agent.scanning) return state;
         await wait(20);
       }
     }
@@ -125,6 +126,10 @@ test('local desktop switches sources, refreshes independently and exports only t
   const initial=await json('/api');
   assert.deepEqual(initial.agents.map(a=>a.id),['codex','claude','antigravity','gemini','opencode','dsh','workbuddy','qwen','kimi']);
   assert.ok(initial.agents.every(a=>!a.connected));
+  assert.equal(initial.overview.connected,false);
+  for (const action of ['select','connect','disconnect','workspace']) {
+    assert.equal((await request('/agents',{action,id:'overview'})).status,400);
+  }
   assert.equal((await request('/manage',{action:'list'})).status,404);
   const connect={action:'connect',id:'claude'};
   assert.equal((await request('/agents',connect,{})).status,403);
@@ -172,11 +177,119 @@ test('local desktop switches sources, refreshes independently and exports only t
     const snapshot=JSON.parse(html.match(/<script[^>]*id="state"[^>]*>([^<]+)<\/script>/)[1]);
     assert.equal(snapshot.snapshot,true);
     assert.equal(snapshot.agent.id,'claude');
-    for (const key of ['agents','profileId','workspaces']) assert.ok(!(key in snapshot));
+    for (const key of ['agents','overview','profileId','workspaces']) assert.ok(!(key in snapshot));
     if (brief) assert.deepEqual(snapshot.local[day],[{name:'Luna',tokens:63}]);
     else assert.deepEqual(snapshot.local,refreshed.local);
   }
   assert.deepEqual((await action('select','codex')).local,first.local);
+});
+
+test('overview sums local days per app, respects workspace changes and exports only agent totals',async t => {
+  const {start,codex,claude} = await sandbox(t);
+  await mkdir(join(codex,'sessions'));
+  for (const [project,account,count] of [['Orion','team',713],['Ceres','other',270]]) {
+    const id = randomUUID(), at = account === 'team' ? timestamp : '2026-05-12T12:00:00';
+    await writeFile(join(codex,'sessions','rollout-'+id+'.jsonl'),[
+      {type:'session_meta',timestamp:at,payload:{id,cwd:'/demo/'+project,creator_account_id:account,creator_user_id:'local'}},
+      {type:'event_msg',timestamp:at,payload:{type:'token_count',info:{total_token_usage:{total_tokens:count}}}}
+    ].map(line).join(''));
+  }
+  await mkdir(claude);
+  await writeFile(join(claude,'usage.jsonl'),
+    claudeEntry(27)+claudeEntry(260,'Orion')+claudeEntry(800,'Orion','2026-05-12T12:00:00'));
+  const {request,action,settled} = await start();
+  await action('connect','codex');
+  const initial = await settled('codex');
+  assert.equal(initial.overview.connected,true);
+  assert.equal(initial.agent.id,'codex');
+  const single = await action('select','overview');
+  const agent = (id,name,tokens) => ({id,name,tokens});
+  const top = agent('codex','Codex',713);
+  assert.deepEqual(single.local,{[day]:[top]});
+  await action('connect','claude');
+  const overview = await settled('claude');
+  assert.equal(overview.profileId,'overview');
+  assert.deepEqual(overview.agent,overview.overview);
+  assert.equal(overview.agents.length,9);
+  assert.deepEqual(overview.local,{
+    [day]:[top,agent('claude','Claude',287)],
+    '2026-05-12':[agent('claude','Claude',800)]
+  });
+  assert.doesNotMatch(JSON.stringify(overview),/Orion|Ceres|Luna|月相日历|workspaces/);
+  assert.equal((await request('/snapshot?source='+single.exportId)).status,409);
+  for (const suffix of ['','&brief=1']) {
+    const res = await request('/snapshot?source='+overview.exportId+suffix);
+    assert.equal(res.status,200);
+    assert.match(res.headers.get('Content-Disposition'),/Token-Atlas-overview-/);
+    const html=await res.text();
+    assert.doesNotMatch(html,/Orion|Ceres|Luna|月相日历/);
+    const snapshot = JSON.parse(html.match(/<script[^>]*id="state"[^>]*>([^<]+)<\/script>/)[1]);
+    assert.equal(snapshot.agent.id,'overview');
+    assert.deepEqual(snapshot.local,overview.local);
+    for (const key of ['agents','overview','profileId','exportId','workspaces']) assert.ok(!(key in snapshot));
+  }
+  await action('select','codex');
+  await action('workspace','codex',initial.workspaces[1].handle);
+  const other = await action('select','overview');
+  assert.deepEqual(other.local,{
+    [day]:[agent('claude','Claude',287)],
+    '2026-05-12':[agent('claude','Claude',800),agent('codex','Codex',270)]
+  });
+  assert.equal((await request('/snapshot?source='+overview.exportId)).status,409);
+  const reduced = await action('disconnect','codex');
+  assert.equal(reduced.agent.id,'overview');
+  assert.equal((await request('/snapshot?source='+other.exportId)).status,409);
+  assert.deepEqual(reduced.local['2026-05-12'],[agent('claude','Claude',800)]);
+  const empty = await action('disconnect','claude');
+  assert.equal(empty.agent.id,'codex');
+  assert.equal(empty.overview.connected,false);
+  assert.deepEqual(empty.local,{});
+});
+
+test('overview refreshes enabled readers on demand and on restart, keeping failed reads visible as stale', async t => {
+  const {start,stop,claude,root} = await sandbox(t);
+  const chats = join(root,'home','qwen','projects','example','chats');
+  const gemini = join(root,'home','gemini','tmp','demo','chats');
+  for (const dir of [chats,gemini,claude]) await mkdir(dir,{recursive:true});
+  const qwenFile = join(chats,'qwen.jsonl'), claudeFile = join(claude,'messages.jsonl');
+  const qwen = tokens => line({type:'assistant',timestamp,uuid:randomUUID(),cwd:'/demo/Test',usageMetadata:{totalTokenCount:tokens}});
+  await writeFile(claudeFile,claudeEntry(90));
+  await writeFile(qwenFile,qwen(40));
+  await writeFile(join(gemini,'session-a.jsonl'),line({type:'gemini',timestamp,id:'g1',tokens:{total:10}}));
+  const app = await start();
+  for (const id of ['claude','gemini','qwen']) {
+    await app.action('connect',id);
+    assert.equal((await app.settled(id)).agents.find(a=>a.id===id).connected,true);
+  }
+  const before = await app.action('select','overview');
+  assert.deepEqual(before.local[day].map(a=>a.tokens),[90,40,10]);
+  await appendFile(claudeFile,claudeEntry(30));
+  await appendFile(qwenFile,qwen(100));
+  const pending = await app.json('/api',{});
+  assert.ok(pending.scanning && pending.agent.scanning);
+  assert.deepEqual(pending.agents.filter(a=>a.scanning).map(a=>a.id),['claude','gemini','qwen']);
+  const refreshed = await app.settled('overview');
+  assert.deepEqual(refreshed.local[day].map(a=>a.tokens),[140,120,10]);
+  assert.equal(refreshed.exportId,before.exportId);
+  assert.equal(refreshed.syncError,'');
+  await stop();
+  await appendFile(qwenFile,qwen(44));
+  await rm(claudeFile);
+  const next = await start();
+  const resumed = await next.settled('overview');
+  assert.equal(resumed.agent.id,'overview');
+  assert.ok(resumed.agent.connected && resumed.syncError);
+  assert.deepEqual(resumed.local[day].map(a=>a.tokens),[184,120,10]);
+  const stale = resumed.agents.find(a=>a.id==='claude');
+  assert.ok(stale.synced && stale.enabled && stale.problem && !stale.connected);
+  await writeFile(claudeFile,claudeEntry(19));
+  await next.json('/api',{});
+  const recovered = await next.settled('overview');
+  assert.equal(recovered.syncError,'');
+  assert.deepEqual(recovered.local[day].map(a=>a.tokens),[184,19,10]);
+  await next.action('select','qwen');
+  const single = await next.json('/api',{});
+  assert.deepEqual(single.agents.filter(a=>a.scanning).map(a=>a.id),['qwen']);
 });
 
 test('new apps stay dim on missing data, and retrying switches only after a successful read',async t => {
@@ -215,7 +328,9 @@ test('a missing application can retry, persist its connection, and disconnect wi
   const {start,stop,claude} = await sandbox(t);
   const app=await start();
   await app.action('connect','claude');
-  const failed=(await app.settled('claude')).agents.find(a=>a.id==='claude');
+  const initial = await app.settled('claude');
+  assert.equal(initial.overview.connected,false);
+  const failed=initial.agents.find(a=>a.id==='claude');
   assert.ok(failed.problem);
   assert.equal(failed.connected,false);
   await mkdir(claude);

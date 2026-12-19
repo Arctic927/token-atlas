@@ -1,6 +1,7 @@
 #pragma once
 #include <bcrypt.h>
 #include <compressapi.h>
+#include <wofapi.h>
 #include <memory>
 #include <string>
 #pragma comment(lib, "bcrypt.lib")
@@ -34,13 +35,11 @@ inline bool check(const File& file, const BYTE* data) {
     }
     return true;
 }
-inline bool valid(const wstring& path, const File& file) {
-    HANDLE f=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
-                         FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
-    if (f==INVALID_HANDLE_VALUE) return false;
+inline bool matches(HANDLE f, const File& file, bool privateCopy=false) {
     BY_HANDLE_FILE_INFORMATION info{};
     bool ok=GetFileInformationByHandle(f,&info) && !info.nFileSizeHigh &&
-        info.nFileSizeLow==file.length && !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+        info.nFileSizeLow==file.length && !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+        (!privateCopy || info.nNumberOfLinks==1);
     if (ok) {
         HANDLE map=CreateFileMappingW(f,nullptr,PAGE_READONLY,0,0,nullptr);
         auto bytes=map ? static_cast<const BYTE*>(MapViewOfFile(map,FILE_MAP_READ,0,0,0)) : nullptr;
@@ -48,8 +47,37 @@ inline bool valid(const wstring& path, const File& file) {
         if (bytes) UnmapViewOfFile(bytes);
         if (map) CloseHandle(map);
     }
+    return ok;
+}
+inline bool valid(const wstring& path, const File& file) {
+    HANDLE f=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
+                         FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+    if (f==INVALID_HANDLE_VALUE) return false;
+    const bool ok=matches(f,file);
     CloseHandle(f);
     return ok;
+}
+
+// Windows transparently pages in compressed executable blocks. Existing 1.7
+// runtimes can be compacted in place. Never follow a link or change a shared
+// file. If the OS or filesystem doesn't support this, use the regular file.
+inline void compactRuntime(const wstring& path, const File& file) {
+    if (GetCompressedFileSizeW(path.c_str(),nullptr)!=file.length) return;
+    HANDLE f=CreateFileW(path.c_str(),GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_EXISTING,
+                         FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+    if (f==INVALID_HANDLE_VALUE) return;
+    wchar_t fs[32]{};
+    if (GetVolumeInformationByHandleW(f,nullptr,0,nullptr,nullptr,nullptr,fs,_countof(fs)) &&
+        !wcscmp(fs,L"NTFS") && matches(f,file,true)) {
+        if (auto lib=LoadLibraryExW(L"wofutil.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+            auto apply=reinterpret_cast<decltype(&WofSetFileDataLocation)>(
+                GetProcAddress(lib,"WofSetFileDataLocation"));
+            WOF_FILE_COMPRESSION_INFO info{FILE_PROVIDER_COMPRESSION_XPRESS16K,0};
+            if (apply) apply(f,WOF_PROVIDER_FILE,&info,sizeof(info));
+            FreeLibrary(lib);
+        }
+    }
+    CloseHandle(f);
 }
 
 inline bool writeFile(const wstring& path,const File& file,const BYTE* data) {
@@ -113,6 +141,8 @@ inline bool initialize(const wstring& data,wstring& base,wstring& node) {
     SetEnvironmentVariableW(L"NODE_COMPILE_CACHE",nullptr);
     if (!SetEnvironmentVariableW(L"TOKEN_ATLAS_DATA_ROOT",data.c_str())) return false;
     node=runtimeDir+L"\\node.exe";
+    for (const auto& file:runtimeFiles)
+        if (!wcscmp(file.name,L"node.exe")) compactRuntime(node,file);
     base=appDir;
     return true;
 }

@@ -1,20 +1,6 @@
 .header-row { gap:12px; height:auto; padding-block:18px 10px; }
 .agents { display:flex; align-items:center; }
 .agent-tab { position:relative; color:var(--ink); }
-.agent-icon {
-  display:grid; place-items:center; width:30px; height:30px;
-  flex-shrink:0; border-radius:29%; background:var(--badge);
-}
-.agent-icon.codex { --badge:#111827; }
-.agent-icon.claude { --badge:#e86d43; }
-.agent-icon.antigravity { --badge:#374de5; }
-.agent-icon.gemini { --badge:#4285ef; }
-.agent-icon.opencode { --badge:#242329; }
-.agent-icon.dsh { --badge:#2457ed; }
-.agent-icon.workbuddy { --badge:#00b88b; }
-.agent-icon.qwen { --badge:#6847ff; }
-.agent-icon.kimi { --badge:#101318; }
-.agent-icon svg { width:100%; height:100%; stroke:none; }
 .agent-divider { width:1px; height:23px; background:#cbd3e0; margin:0 4px; }
 .header-row .agents {
   gap:5px; padding:4px; border-radius:19px;
@@ -105,26 +91,32 @@
 .agent-private { display:flex; justify-content:center; gap:7px; align-items:center; margin-top:30px; font-size:14px; color:#344762; }
 .agent-private svg { color:var(--blue); }
 /* Leave the calendar heading unobstructed while identifying an app. */
-@media (min-width:1060px) {
+@media (min-width:1140px) {
   .header-row .agents { position:relative; }
   .header-row .agent-tab { position:static; }
   .header-row .agent-tab::after { top:50%; left:calc(100% + 12px); transform:translate(-3px,-50%); }
   .header-row .agent-tab:is(:hover,:focus-visible)::after { transform:translate(0,-50%); }
 }
-@media (max-width:950px) {
+@media (max-width:1010px) {
   .header-row .agents { gap:2px; }
   .header-row .agent-tab { width:41px; height:40px; }
   .header-row .agent-icon { width:27px; height:27px; }
 }
-@media (max-width:815px) {
+@media (max-width:880px) {
+  .header-row .agents { gap:1px; }
+  .header-row .agent-tab { width:38px; }
+  .agent-divider { margin-inline:2px; }
+  .tools { gap:2px; }
+  .tools #sync { min-width:94px; }
+  .tools #sync-label { display:none; }
+  .tools #sync-short { display:inline; }
+}
+@media (max-width:790px) {
   .header-row { flex-wrap:wrap; }
   .tools { margin-left:auto; }
 }
 @media (max-width:680px) {
-  .tools { gap:2px; }
   .tools #sync { min-width:86px; }
-  .tools #sync-label { display:none; }
-  .tools #sync-short { display:inline; }
   .agent-welcome { max-width:440px; padding:32px 16px; }
   .agent-welcome h2 { font-size:23px; margin:20px 0; }
   .agent-welcome .agents { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
@@ -136,9 +128,9 @@
 @media(max-width:500px) {
   .header-row .agents { gap:1px; width:100%; }
   .header-row .agent-tab { min-width:0; flex:1; }
-  .header-row .agent-icon { width:25px; height:25px; }
+  .header-row .agent-icon { width:clamp(21px,6.8vw,25px); height:auto; aspect-ratio:1; }
   .agent-divider { margin-inline:2px; }
-  .header-row .agent-tab:nth-child(-n+2)::after { left:0; transform:none; }
+  .header-row .agent-tab:nth-child(-n+3)::after { left:0; transform:none; }
   .header-row .agent-tab:nth-last-child(-n+2)::after { left:auto; right:0; transform:none; }
 }
 @media(max-height:850px) and (min-width:766px) {

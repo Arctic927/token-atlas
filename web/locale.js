@@ -38,13 +38,18 @@ window.AtlasLocale = (() => {
   function bindCalendar(read,restore) {
     currentView = read;
     if (!previous) return;
-    const {selected,end,weeks,expanded} = previous;
+    const {selected,end,weeks,expanded,memory} = previous;
     // Leave only the language for pages where storage is unavailable.
     history.replaceState({...history.state,atlasView:{language:root.lang}},'');
     const valid = value => /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value));
-    if (valid(selected) && valid(end) && [8,12,26,52].includes(weeks) &&
-        selected <= end && Date.parse(end)-Date.parse(selected) < weeks*7*86400000) {
-      restore({selected,end,weeks,expanded:expanded === true});
+    const range = entry => entry && valid(entry.selected) && valid(entry.end) &&
+      [8,12,26,52].includes(entry.weeks) && entry.selected <= entry.end &&
+      Date.parse(entry.end)-Date.parse(entry.selected) < entry.weeks*7*86400000;
+    if (range(previous)) {
+      const next = {selected,end,weeks,expanded:expanded === true};
+      if (memory) next.memory = Object.fromEntries(Object.entries(memory).filter(([,item]) => range(item))
+        .map(([id,{selected,end,weeks}]) => [id,{selected,end,weeks}]));
+      restore(next);
     }
   }
 

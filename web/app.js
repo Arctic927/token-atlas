@@ -11,6 +11,15 @@ const weekdayFmt = calendarFormat({weekday:'short'});
 const compactWeekdayFmt = calendarFormat({weekday:'narrow'});
 const noUsage = tx('No usage recorded','无用量记录');
 const tokensUnit = n => tx(n === 1 ? 'token' : 'tokens','Tokens');
+const isOverview = () => state.agent?.id === 'overview';
+const calendarTitle = agent => agent.id === 'overview' ? tx('Usage overview','用量总览') : agent.name + tx(' usage',' 用量');
+function shareOf(amount,total) {
+  if (!amount || !total) return '0%';
+  const percent = amount / total * 100;
+  if (percent < .1) return '<0.1%';
+  if (percent >= 99.95 && amount < total) return '>99.9%';
+  return Number(percent.toFixed(1)) + '%';
+}
 const sessionsCount = n => tx(n + (n === 1 ? ' session' : ' sessions'),n + ' 个会话');
 const dayMS = 86400000;
 const narrow = matchMedia('(max-width: 740px)');
@@ -67,6 +76,7 @@ function level(n) {
   return index < 0 ? 6 : index + 1;
 }
 function sourceOf(row) {
+  if (isOverview()) return tx('All apps','全部应用');
   if (state.agent) return state.agent.name + tx(' · Local',' · 本机');
   if (state.guest) return row.tokens == null ? noUsage : tx('Local file','本地文件');
   if (row.official) return tx('Codex account','Codex 账号');
@@ -241,7 +251,8 @@ function showTip(cell) {
   tip.replaceChildren(title);
   if (r.tokens != null) {
     tip.append(node('strong', shortTokens(r.tokens) + ' ' + tokensUnit(r.tokens)));
-    const summary = r.projects.slice(0,2).map(item => {
+    const summary = r.projects.slice(0,isOverview() ? 3 : 2).map(item => {
+      if (isOverview()) return item.name + ' · ' + shareOf(item.tokens,r.local);
       const p = AtlasLocale.project(item);
       return p.preview ? p.name + ' · ' + p.preview : p.name;
     });
@@ -260,6 +271,35 @@ function hideTip() {
   pointed = null;
 }
 
+// Each row opens the corresponding app on the same day. Exported calendars
+// have no connection to the local service and keep these rows read-only.
+function renderShares(row,container) {
+  const members = state.agents?.filter(a => a.enabled && a.synced) || [];
+  const items = [...row.projects];
+  for (const app of members) {
+    if (!app.problem && !items.some(item => item.id === app.id)) items.push({...app,tokens:0});
+  }
+  for (const item of items) {
+    const open = members.some(a => a.id === item.id && a.connected);
+    const entry = node(open ? 'button' : 'div',undefined,'app-share');
+    const label = node('strong',item.name);
+    const amount = fmt.format(item.tokens) + ' ' + tokensUnit(item.tokens);
+    const share = shareOf(item.tokens,row.local);
+    const track = node('span',undefined,'track');
+    const fill = node('i');
+    fill.style.width = (item.tokens / row.local * 100) + '%';
+    track.append(fill);
+    entry.append(agentMark(item),label,node('span',amount,'share-count'),node('b',share),track);
+    if (open) {
+      const action = tx('View ' + item.name + ' projects for ' + row.date,'查看 ' + item.name + ' 在 ' + row.date + ' 的项目');
+      entry.title = action;
+      entry.setAttribute('aria-label',action + ' · ' + amount + ' · ' + share);
+      entry.insertAdjacentHTML('beforeend',icon('chevron'));
+      entry.onclick = () => window.openAgentDay(item.id);
+    }
+    container.append(entry);
+  }
+}
 function renderDetail() {
   const row = record(selected);
   text('date', selected.slice(0,4) === state.today.slice(0,4) ? monthDay(selected) : dateFmt.format(utc(selected)));
@@ -271,6 +311,21 @@ function renderDetail() {
   const n = row.projects.length;
   const projects = $('projects');
   projects.replaceChildren();
+  projects.classList.toggle('app-shares',isOverview());
+  document.querySelector('.distribution h3 span').textContent = isOverview() ?
+    tx('Usage by app','各应用用量占比') : tx('Usage breakdown','Token 使用概况');
+  if (isOverview()) {
+    $('all-projects').hidden = true;
+    if (n) renderShares(row,projects);
+    else {
+      const empty = node('div',undefined,'empty');
+      empty.innerHTML = icon('device');
+      empty.append(node('p',state.scanning ? tx('Reading local usage…','正在读取本机用量…') :
+        tx('No usage recorded for this day','当天没有用量记录')));
+      projects.append(empty);
+    }
+    return;
+  }
   if (!n) {
     const empty = node('div', undefined, 'empty');
     empty.innerHTML = icon('device');
@@ -284,7 +339,7 @@ function renderDetail() {
   for (const [i, itemData] of row.projects.slice(0, expanded ? n : visible).entries()) {
     const project = AtlasLocale.project(itemData);
     const ratio = row.local ? project.tokens / row.local : 0;
-    const label = (ratio < .001 ? '<0.1' : (ratio*100).toFixed(1).replace(/\.0$/,'')) + '%';
+    const label = shareOf(project.tokens,row.local);
     const item = node('div',undefined,'project');
     const line = node('div',undefined,'project-row');
     const amount = expanded ? fmt.format(project.tokens) : shortTokens(project.tokens);
@@ -440,6 +495,11 @@ function issue() {
     (state.compressionErrors ? tx('Some compressed sessions could not be read. Usage may be incomplete.','部分压缩会话无法读取，用量可能不完整。') : '');
   if (state.snapshot) return '';
   if (requestError) return requestError;
+  if (isOverview()) {
+    const failures = state.agents.filter(a => a.enabled && a.problem);
+    if (failures.length) return failures.map(a => a.name + ' · ' + AtlasLocale.message(a.problem) +
+      (a.synced ? tx(' Showing cached usage.','暂用上次的用量。') : tx(' Excluded from totals.','未计入总量。'))).join(' ');
+  }
   const account = state.syncError ? AtlasLocale.message(state.syncError) : !state.syncing && syncReasons[state.status];
   const local = state.errors && tx('Some local sessions could not be read. Check file permissions.','部分本机会话读取失败，请检查文件权限。');
   const upload = state.publishError && AtlasLocale.message(state.publishError);
@@ -522,6 +582,15 @@ function explain() {
   const latest = Object.keys(state.cloud).sort().at(-1);
   const row = record(selected);
   body.append(node('h3', monthDay(selected) + ' · ' + sourceOf(row)));
+  if (isOverview()) {
+    body.append(node('p',tx(
+      'The daily total adds up local usage from connected apps. Each percentage is the app’s share of that day’s total. Codex includes only the selected workspace.',
+      '每日总量是已接入应用的本机用量之和。占比按各应用当天的用量除以当天总量计算。Codex 只统计当前选中的工作区。')),
+      node('p',tx('Dates use the ' + state.timezone + ' time zone. Each app counts cached tokens according to its own records.',
+        '日期按 ' + state.timezone + ' 划分。缓存 Token 的统计方式以各应用自己的记录为准。')));
+    if (issue()) body.append(node('p',issue()));
+    return;
+  }
   if (row.local) {
     const amount = fmt.format(row.local);
     body.append(node('p',tx('Project shares are based on ' + amount + ' ' + tokensUnit(row.local) + ' recorded locally.',
@@ -628,7 +697,10 @@ $('profile').onclick = () => typeof window.openConnections === 'function' ? wind
 $('status').onclick = $('count').onclick = explain;
 $('export').onclick = () => {
   const body = panel(tx('Export offline snapshot','导出离线快照'));
-  body.append(node('p',state.agent ? tx(
+  if (isOverview()) body.append(node('p',tx(
+    'Save daily totals and usage by app as an offline HTML file. Project names and summaries are excluded.',
+    '将每日总量和各应用占比保存为离线 HTML 文件，不包含项目名称或用途概括。')));
+  else body.append(node('p',state.agent ? tx(
       'Save local usage for ' + state.agent.name + ' as a standalone HTML file.',
       '将当前 ' + state.agent.name + ' 的本机用量保存为独立 HTML 文件。') :
       tx('HTML snapshots work offline and show data as of the export date. For automatic updates on your phone, select your profile to pair a device.',
@@ -639,7 +711,7 @@ $('export').onclick = () => {
   checkbox.type = 'checkbox';
   checkbox.checked = true;
   option.append(checkbox,tx('Include project summaries','包含项目用途概括'));
-  body.append(option);
+  if (!isOverview()) body.append(option);
   const link = node('a',tx('Download snapshot','下载离线快照'));
   const params = new URLSearchParams();
   if (state.exportId) params.set('source',state.exportId);
@@ -754,11 +826,18 @@ document.addEventListener('visibilitychange', () => document.hidden ? clearTimeo
 window.addEventListener('pageshow', event => { if (event.persisted) update(false); });
 window.addEventListener('online', () => { if (!document.hidden) update(false); });
 if (state.agent && state.snapshot) {
-  document.querySelector('h1').textContent = state.agent.name + tx(' usage',' 用量');
-  document.title = 'Token Atlas · ' + state.agent.name;
+  document.querySelector('h1').textContent = calendarTitle(state.agent);
+  document.title = 'Token Atlas · ' + calendarTitle(state.agent);
 }
-AtlasLocale.bindCalendar(() => ({selected,end,weeks,expanded}), prev => {
+const calendarMemory = new Map();
+AtlasLocale.bindCalendar(() => ({selected,end,weeks,expanded,memory:Object.fromEntries(calendarMemory)}), prev => {
   ({selected,end,weeks,expanded} = prev);
+  if (state.agents && prev.memory) {
+    for (const app of [state.overview,...state.agents]) {
+      const range = prev.memory[app.id];
+      if (app.enabled && range && range.selected <= state.today) calendarMemory.set(app.id,range);
+    }
+  }
   $('weeks').value = weeks;
 });
 renderStatus();

@@ -2,13 +2,13 @@
 
 [English](README.md) · [下载 Windows x64 版](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe) · [发布记录与校验值](https://github.com/Arctic927/token-atlas/releases) · [从源码启动](#从源码启动)
 
-Token Atlas 是一款轻量的桌面工具，用日历展示九款 AI 应用的 Token 用量。每款应用单独统计，每个方块代表一天，蓝色越深，用量越高。点开任意一天，就能看到当天用了多少 Token、哪些项目占比最高，以及每个项目主要做了什么。
+Token Atlas 是一款轻量的桌面工具，用日历展示九款 AI 应用的 Token 用量。总览把已接入应用的用量加在一起，每个方块代表一天，蓝色越深，用量越高。点开一天就能看到当天的总量和各应用占比，再点应用可查看当天的项目和工作概括。
 
 **支持的应用**包括 Codex、Claude、Antigravity、Gemini CLI、OpenCode、DSH NEXT、WorkBuddy、Qwen Code 和 Kimi Code。
 
 Token Atlas 读取本机会话记录，无需额外注册账号、填写 API Key 或部署服务器。
 
-![Token Atlas 主界面，上方为用量日历，下方为所选日期的项目占比和用途概括](docs/zh-CN/preview.png)
+![用量总览和所选日期的各应用占比](docs/zh-CN/overview.png)
 
 所有截图均使用示例数据。
 
@@ -16,7 +16,7 @@ Token Atlas 读取本机会话记录，无需额外注册账号、填写 API Key
 
 ### 在 Windows 上打开
 
-**下载 [Token-Atlas-windows-x64.exe](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe)，双击即可运行。** 从 v1.7.0 起，单文件版自带 Node.js 24.24.0，无需单独安装。首次启动时，程序会离线解压到 `%LOCALAPPDATA%\Token Atlas`，占用约 92 MB，后续启动直接复用这些文件。
+**下载 [Token-Atlas-windows-x64.exe](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe)，双击即可运行。** 单文件版自带 Node.js 24.24.0，无需单独安装。首次启动时，程序会离线解压到 `%LOCALAPPDATA%\Token Atlas`，后续直接复用。请为解包预留约 92 MB 空间。自 v1.8.0 起，支持压缩的 NTFS 磁盘上，内置运行时的实际占用可降至约 43 MB。EXE、WebView2 配置和用量缓存另占空间。
 
 电脑已安装 [Node.js](https://nodejs.org/en/download) 时，也可下载体积更小的 [Windows ZIP 版](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows.zip)。推荐 Node.js 24 LTS，22 系列至少需要 22.15。完整解压到可写的文件夹，双击 `Token Atlas.exe`，请保留同目录下的其他文件。GitHub 的「Code → Download ZIP」只包含源码。
 
@@ -31,6 +31,14 @@ Token Atlas 读取本机会话记录，无需额外注册账号、填写 API Key
 | ![首次打开时的应用选择页](docs/zh-CN/first-run.png) | ![点击自动接入，读取本机 Codex 记录](docs/zh-CN/first-connect.png) |
 
 点击**灰色图标**接入其他应用，点击**彩色图标**切换查看。鼠标悬停可查看应用名。没用过的应用可以跳过。
+
+### 查看总览
+
+点击 Codex 左侧的蓝色方格图标，进入**用量总览**。点击日历上的方块，下方会按用量从高到低列出各应用的准确用量和当天占比。点击某个应用可以直接查看这一天的项目明细，再点总览图标即可返回。
+
+![单个应用的项目明细与用途概括](docs/zh-CN/preview.png)
+
+总览使用各应用记录的 Token 数，Codex 只计入当前选中的工作区。读取失败时，界面会提示哪些应用使用了上次的缓存，哪些没有计入。总览导出的快照按天列出各应用用量，不含项目名称和用途概括。
 
 ### 切换语言
 
@@ -51,7 +59,7 @@ Token Atlas 读取本机会话记录，无需额外注册账号、填写 API Key
 
 **几天没打开，会漏掉这段时间的用量吗？**
 
-只要原应用还保留着会话记录，重新打开 Token Atlas 就会补读。程序会恢复上次查看的应用，先显示缓存，再检查新记录。窗口在前台时约每 30 秒检查一次当前应用。关闭桌面窗口后程序退出。
+只要原应用还保留着会话记录，重新打开 Token Atlas 就会补读。程序会恢复上次查看的日历，先显示缓存，再检查新记录。窗口在前台时约每 30 秒检查一次当前应用。总览会分批检查所有已接入的应用。关闭桌面窗口后程序退出。
 
 **为什么提示找不到记录？**
 

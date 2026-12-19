@@ -1,4 +1,4 @@
-Token Atlas v1.7.0 for Windows x64 · ZIP edition
+Token Atlas v1.8.0 for Windows x64 · ZIP edition
 
 This ZIP uses your installed Node.js. For a single EXE with Node.js included,
 download Token-Atlas-windows-x64.exe from the latest release.
@@ -11,6 +11,8 @@ https://github.com/Arctic927/token-atlas/releases/latest
 3. Choose an app and select Connect automatically. If no records are found,
    complete a session in that app on this computer, then choose Try again.
 4. Click a colored icon to switch apps or a gray icon to connect another app.
+   Select Overview to the left of Codex for daily totals across connected apps.
+   Click an app in the breakdown to see its projects on that day.
    Hover over a square for a preview. Click it for the day's project breakdown.
 5. Select Refresh to check for updates now. The calendar also checks for new
    sessions on startup and while the window is visible.

@@ -14,6 +14,8 @@ public static class AtlasTestWindow {
     public static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("user32.dll")]
     public static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    public static extern uint GetCompressedFileSizeW(string path, IntPtr high);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 }
@@ -158,6 +160,20 @@ try {
         }}
         [IO.File]::AppendAllText($session, ($sample | ConvertTo-Json -Compress -Depth 6) + [Environment]::NewLine, $utf8)
         Test-AtlasStartup $run
+        $nodes = @(Get-ChildItem -LiteralPath "$data\runtime" -Filter node.exe -File -Recurse)
+        if ($nodes.Count -ne 1) { throw 'Expected one embedded Node runtime.' }
+        $node = $nodes[0]
+        $disk = [AtlasTestWindow]::GetCompressedFileSizeW($node.FullName,[IntPtr]::Zero)
+        if ($disk -eq [uint32]::MaxValue) { throw 'Could not measure the cached Node runtime.' }
+        if ($run -eq 1) {
+            # WOF is best effort. A volume without compression must still work.
+            "Runtime size $($node.Length) bytes, $disk bytes on disk"
+            $firstNode = $node
+            $firstHash = (Get-FileHash -LiteralPath $node.FullName).Hash
+        } elseif ($node.FullName -ne $firstNode.FullName -or $node.LastWriteTimeUtc -ne $firstNode.LastWriteTimeUtc -or
+                  (Get-FileHash -LiteralPath $node.FullName).Hash -ne $firstHash) {
+            throw 'Second launch did not reuse the same runtime.'
+        }
     }
     if (@(Get-ChildItem -LiteralPath $download -Force).Count -ne 1) { throw 'Files left beside the executable.' }
 
