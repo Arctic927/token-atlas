@@ -1,4 +1,4 @@
-Token Atlas v1.8.0 for Windows x64 · ZIP edition
+Token Atlas v1.8.1 for Windows x64 · ZIP edition
 
 This ZIP uses your installed Node.js. For a single EXE with Node.js included,
 download Token-Atlas-windows-x64.exe from the latest release.
@@ -49,7 +49,7 @@ ZIP 版需要本机已安装 Node.js，推荐 24 LTS，22 系列至少需要 22.
 
 1. 将 ZIP 完整解压到可写的文件夹，双击 Token Atlas.exe。
    若提示缺少 WebView2，请通过上方微软链接安装。
-2. 点击右上角的地球图标，选择「简体中文」。
+2. 点击右上角的地球图标，选择「Simplified Chinese」切换至简体中文。
 3. 选择在这台电脑上用过的应用，点击「自动接入」。若未找到记录，
    先在对应应用中完成一次会话，再点「重新检测」。
 4. 点击彩色图标切换应用，点击灰色图标接入其他应用。

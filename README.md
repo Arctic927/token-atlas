@@ -42,7 +42,9 @@ Overview uses the selected Codex workspace and each app's own token counts. If a
 
 ### Change the language
 
-English is the default. Select the globe in the upper right of the welcome screen or calendar and choose **English** or **简体中文**. Token Atlas remembers your choice on this device. Project names and text from your sessions stay in their original language.
+English is the default. Select the globe in the upper right and choose **Simplified Chinese** or **English**. Token Atlas remembers your choice and keeps the selected day open.
+
+The English view uses local rules to render Chinese project labels, descriptions and hover previews in English. Unrecognized names get a stable alias. If the specific task is unclear, you may see a broader topic. Switch back to Chinese to see the original project names. Neither view changes your files or token counts.
 
 ## Using the calendar
 

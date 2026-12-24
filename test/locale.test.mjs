@@ -98,3 +98,56 @@ test('language switching works in the current tab with unavailable local storage
   assert.equal(tab.open().locale.zh,true);
   assert.equal(tab.stored,undefined);
 });
+
+test('project labels switch without modifying cached notes, titles, amounts or redaction',()=>{
+  const localize = runInNewContext(readFileSync(new URL('../web/project-locale.js',import.meta.url),'utf8') +
+    '\nlocalizeProject');
+  const original = Object.freeze({name:'日常对话',tokens:14,topics:Object.freeze(['界面设计']),
+    summary:'主要用于界面设计。',preview:'界面设计'});
+  const english = localize(original,false);
+  assert.equal(english.name,'General chats');
+  assert.equal(english.summary,'Interface design.');
+  assert.equal(english.preview,'Interface design');
+  assert.equal(english.topics[0],english.preview);
+  assert.equal(english.tokens,original.tokens);
+  assert.equal(localize(original,true).summary,'界面设计');
+  const question = {name:'工作区 2',summary:'咨询了代码优化方面的问题。',preview:'代码优化'};
+  assert.equal(localize(question,false).summary,'Asked about code optimization.');
+  assert.equal(localize(question,false).name,'Workspace 2');
+  const pair = '视频制作与三维渲染';
+  assert.equal(localize({preview:pair,summary:'主要用于'+pair+'。'},false).preview,'Video production and 3D rendering');
+  assert.equal(localize({summary:'询问了How does CSS work。'},false).summary,'How does CSS work?');
+  const user = {name:'界面设计',summary:'修复了场景漫游路线。',preview:'场景漫游路线修复'};
+  assert.equal(localize(user,false).name,'Interface Design');
+  assert.equal(localize(user,false).summary,'Fixed the scene walkthrough route.');
+  assert.equal(localize(user,true).summary,'修复场景漫游路线');
+  assert.deepEqual({...localize({name:'Orion',tokens:18},false)},{name:'Orion',tokens:18});
+});
+
+test('English covers project names, summaries and hover phrases, including older caches',()=>{
+  const localize = runInNewContext(readFileSync(new URL('../web/project-locale.js',import.meta.url),'utf8') +
+    '\nlocalizeProject');
+  const pair = Object.freeze({name:'云端相册',tokens:507,summary:'完成了《晨光》的完整页面设计。',preview:'《晨光》的页面设计'});
+  assert.equal(localize(pair,true).summary,'完成页面设计');
+  assert.equal(localize(pair,true).preview,'页面设计');
+  assert.equal(localize(pair,false).name,'Cloud Photo Gallery');
+  assert.equal(localize(pair,false).summary,'Designed the page.');
+  assert.equal(localize({summary:'了解了阴影对性能的影响。'},false).summary,'Learned about the impact of shadows on performance.');
+  const unknown = Object.freeze({name:'岚溪',tokens:1,summary:'修复了边缘偏移。',preview:'边缘偏移修复',topics:['调试与修复','自定义']});
+  const en = localize(unknown,false);
+  assert.equal(en.summary,'Debugging and fixes.');
+  assert.equal(en.name,localize({name:unknown.name,tokens:90},false).name);
+  assert.notEqual(en.name,localize({name:'岚溪二'},false).name);
+  for (const row of [pair,unknown,{name:'中文 Atlas',preview:'调用',summary:'调用。'},{name:'调试',preview:'未知内容'}]) {
+    assert.doesNotMatch(JSON.stringify(localize(row,false)),/[\p{Script=Han}。，“”《》]/u);
+    assert.equal(localize(row,true).name,row.name);
+  }
+  const english = {name:'Orion',summary:'Fixed the calendar date picker.',preview:'Fixed calendar date picker'};
+  assert.deepEqual({...localize(english,false)},english);
+  const reviewed = {...pair,summaryEn:'Redesigned the photo viewer.',previewEn:'Photo viewer design'};
+  assert.equal(localize(reviewed,false).summary,reviewed.summaryEn);
+  assert.equal(localize(reviewed,false).preview,reviewed.previewEn);
+  assert.equal(localize(reviewed,true).summary,'完成页面设计');
+  assert.equal(localize(reviewed,false).tokens,507);
+  assert.deepEqual({...localize({name:pair.name,tokens:507},false)},{name:'Cloud Photo Gallery',tokens:507});
+});

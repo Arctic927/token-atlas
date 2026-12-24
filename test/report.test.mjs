@@ -1,7 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import { resultNotes, selectNotes, requestNote, usageSummary, previewOf } from '../lib/report.mjs';
 import { addEvent, summarize, scopeOf, topicOf } from '../lib/sessions.mjs';
 import { hash } from '../lib/storage.mjs';
@@ -104,6 +102,33 @@ test('turn questions and explanations into short learning summaries',()=>{
   assert.equal(usageSummary([{kind:'要点',text:key}]),'了解了输入的公共前缀长度对缓存命中率的影响。');
 });
 
+test('prefer specific work over status updates, file edits and checks, including cached notes',()=>{
+  const reply='已更新了原有的编辑工具。已完成全部任务。设计并实现了插图导出功能。';
+  const summary=usageSummary(resultNotes(reply));
+  assert.equal(summary,'设计并实现了插图导出功能。');
+  assert.equal(previewOf(summary),'设计并实现插图导出功能');
+  assert.equal(usageSummary([
+    {kind:'进展',text:'修改了原有的编辑工具',priority:22},
+    {kind:'进展',text:'检查了打包结果',priority:20},
+    {kind:'进展',text:'修复了日期选择器',priority:10}
+  ]),'修复了日期选择器。');
+  assert.equal(usageSummary(resultNotes('已修复日期选择器。')),'修复了日期选择器。');
+  assert.equal(usageSummary(resultNotes('Updated the project files. Implemented color filters.')),'Implemented color filters.');
+  assert.equal(usageSummary(resultNotes('已完成全部任务。'),['文档与写作']),'主要用于文档与写作。');
+});
+
+test('drop quoted work titles while preserving the action, subject and technical terms',()=>{
+  const summary = text => usageSummary(resultNotes(text));
+  assert.equal(summary('完成了《北风，南岸》的完整关卡设计。'),'完成了关卡设计。');
+  assert.equal(summary('制作了名为“晚霞”的衣物材质和整套纹理贴图。'),'制作了衣物材质和纹理贴图。');
+  assert.equal(summary('完成了完整性检查。'),'完成了完整性检查。');
+  assert.equal(summary('优化了《北风》的 3D 场景光照。'),'优化了 3D 场景光照。');
+  assert.equal(summary('Added animated captions for "Snow Falls".'),'Added animated captions.');
+  assert.equal(summary('已完成《北风》。'),'');
+  assert.equal(summary('已完成《北风》的项目部署，密码为 abcdef。'),'');
+  assert.equal(summary('添加了“导出”按钮。'),'添加了导出按钮。');
+});
+
 test('English results use short completed actions, not credentials or instructions',()=>{
   const summary = text => usageSummary(resultNotes(text));
   for (const sentence of ['Adjusted the canyon camera path.', 'Added a map view to the photo gallery.',
@@ -127,25 +152,11 @@ test('English results use short completed actions, not credentials or instructio
   assert.equal(topicOf('Write a README for this repository.'),'文档与写作');
 });
 
-test('project labels switch without modifying cached notes, titles, amounts or redaction',()=>{
-  const localize = runInNewContext(readFileSync(new URL('../web/project-locale.js',import.meta.url),'utf8') +
-    '\nlocalizeProject');
-  const original = Object.freeze({name:'日常对话',tokens:14,topics:Object.freeze(['界面设计']),
-    summary:'主要用于界面设计。',preview:'界面设计'});
-  const english = localize(original,false);
-  assert.equal(english.name,'General chats');
-  assert.equal(english.summary,'Interface design.');
-  assert.equal(english.preview,'Interface design');
-  assert.equal(english.topics[0],english.preview);
-  assert.equal(english.tokens,original.tokens);
-  assert.equal(localize(original,true).summary,original.summary);
-  const question = {name:'工作区 2',summary:'咨询了代码优化方面的问题。',preview:'代码优化'};
-  assert.equal(localize(question,false).summary,'Asked about code optimization.');
-  assert.equal(localize(question,false).name,'Workspace 2');
-  const pair = '视频制作与三维渲染';
-  assert.equal(localize({preview:pair,summary:'主要用于'+pair+'。'},false).preview,'Video production and 3D rendering');
-  assert.equal(localize({summary:'询问了How does CSS work。'},false).summary,'How does CSS work?');
-  const user = {name:'界面设计',summary:'修复了场景漫游路线。',preview:'场景漫游路线修复'};
-  assert.deepEqual({...localize(user,false)},user);
-  assert.deepEqual({...localize({name:'Orion',tokens:18},false)},{name:'Orion',tokens:18});
+
+test('recognize completed deliverables even when the verb comes last',()=>{
+  assert.equal(usageSummary(resultNotes('移动端布局已完成。')),'完成了移动端布局。');
+  assert.equal(usageSummary(resultNotes('日期选择器已经修复完成。')),'修复了日期选择器。');
+  for (const text of ['修改已完成。','移动端布局预计已经完成。','移动端布局尚未完成。','完成了优化。']) {
+    assert.equal(usageSummary(resultNotes(text)),'',text);
+  }
 });

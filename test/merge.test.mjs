@@ -17,6 +17,22 @@ function record(id, count, name = 'Scene', day = date) {
 const wire = records => validateDigest(JSON.parse(JSON.stringify(makeDigest(records, scope))));
 const mobile = (...digests) => mergeDays({}, null, digests);
 
+test('reviewed translations stay scoped to one local day and are excluded from device digests', () => {
+  const records = [record('first',11),record('second',13,'Scene',next),record('third',7,'Board')];
+  const entry = {through:123,summary:'优化游戏光照',preview:'光照优化',
+    summaryEn:'Improved game lighting.',previewEn:'Game lighting'};
+  const key = hash(date+'/Scene');
+  const days = summarize(records,scope,{[key]:entry});
+  assert.equal(days[date][0].summaryEn,entry.summaryEn);
+  assert.equal(days[date][0].previewEn,entry.previewEn);
+  assert.equal(days[date][0].tokens,11);
+  assert.equal(days[date][1].summaryEn,undefined);
+  assert.equal(days[next][0].previewEn,undefined);
+  assert.equal(summarize(records,scope,{[key]:{...entry,through:1}})[date][0].summaryEn,undefined);
+  assert.equal(summarize(records,scope,{[key]:{...entry,summaryEn:'private@example.test'}})[date][0].summaryEn,undefined);
+  assert.doesNotMatch(JSON.stringify(makeDigest(records,scope,days)),/lighting|summaryEn|previewEn/);
+});
+
 test('a summary exposes only project-level phrases and pseudonymous counters', () => {
   const records = [
     record('private-uuid', 19), record('private-uuid-2', 2),

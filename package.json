@@ -2,7 +2,7 @@
   "name": "token-atlas",
   "type": "module",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "A local token calendar for nine coding agents, with combined totals, app shares and daily project summaries.",
   "license": "MIT",
   "repository": "github:Arctic927/token-atlas",
