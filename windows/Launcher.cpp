@@ -33,6 +33,7 @@ const wchar_t* ui(const wchar_t* en, const wchar_t* zh) {
     return chinese ? zh : en;
 }
 bool ready, background, tray, pendingPhone, loading, failed, animate;
+bool updating = false;
 ULONGLONG started;
 unsigned generation;
 ComPtr<ICoreWebView2Controller> controller;
@@ -310,6 +311,17 @@ void pollService() {
                 if (background && !IsWindowVisible(window)) PostMessageW(window,WM_CLOSE,0,0);
                 background=false;
                 removeTray();
+#ifdef ATLAS_STANDALONE
+            } else if (line=="atlas:install" && ready && !updating) {
+                // Acknowledge the verified update over the private pipe. The
+                // bundled service swaps the EXE only after this window closes.
+                DWORD written=0;
+                constexpr char ack[]="apply\n";
+                if (WriteFile(input.value,ack,sizeof(ack)-1,&written,nullptr) && written==sizeof(ack)-1) {
+                    updating=true;
+                    PostMessageW(window,WM_CLOSE,0,0);
+                } else fail(ui(L"Could not restart Token Atlas.",L"无法重新启动 Token Atlas。"));
+#endif
             }
         }
         if (buffer.size()>1024) buffer.clear();
@@ -409,6 +421,11 @@ int run(HINSTANCE instance,const wchar_t* args) {
     bool phone=wcscmp(args,L"--phone")==0;
     wchar_t path[32768];
     if (!GetModuleFileNameW(nullptr,path,_countof(path))) return 1;
+#ifdef ATLAS_STANDALONE
+    if (!SetEnvironmentVariableW(L"TOKEN_ATLAS_EXECUTABLE",snapshot ? nullptr : path)) return 1;
+#else
+    SetEnvironmentVariableW(L"TOKEN_ATLAS_EXECUTABLE",nullptr);
+#endif
     base=path;
     base.resize(base.find_last_of(L'\\'));
     auto port=variable(L"TOKEN_ATLAS_PORT");
@@ -531,7 +548,7 @@ int run(HINSTANCE instance,const wchar_t* args) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
-    if (server.value) WaitForSingleObject(server.value,2500);
+    if (!updating && server.value) WaitForSingleObject(server.value,2500);
     return int(msg.wParam);
 }
 } // namespace

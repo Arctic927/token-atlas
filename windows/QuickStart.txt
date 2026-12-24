@@ -1,4 +1,4 @@
-Token Atlas v1.8.1 for Windows x64 · ZIP edition
+Token Atlas v1.9.0 for Windows x64 · ZIP edition
 
 This ZIP uses your installed Node.js. For a single EXE with Node.js included,
 download Token-Atlas-windows-x64.exe from the latest release.
@@ -14,7 +14,7 @@ https://github.com/Arctic927/token-atlas/releases/latest
    Select Overview to the left of Codex for daily totals across connected apps.
    Click an app in the breakdown to see its projects on that day.
    Hover over a square for a preview. Click it for the day's project breakdown.
-5. Select Refresh to check for updates now. The calendar also checks for new
+5. Select Refresh to read usage now. The calendar also checks for new
    sessions on startup and while the window is visible.
 
 Supported apps
@@ -37,6 +37,7 @@ If the window cannot start, check Node.js and the Microsoft Edge WebView2
 Evergreen Runtime. Download the runtime from Microsoft if needed.
 https://developer.microsoft.com/microsoft-edge/webview2/
 
+In-app updates are available in the standalone EXE starting with v1.9.0.
 When upgrading the ZIP, quit Token Atlas, extract into the same folder and
 keep .local. If you switch to the single EXE, reconnect your apps once.
 See the README for session locations and custom folders.
@@ -61,6 +62,7 @@ ZIP 版需要本机已安装 Node.js，推荐 24 LTS，22 系列至少需要 22.
 在「管理接入」中断开应用可清除对应的统计缓存，原始会话会保留。
 请勿公开 .local 目录或离线快照。
 
+自 v1.9.0 起，单文件版支持在应用内更新软件。
 升级 ZIP 版时，退出程序后解压到原目录，保留 .local。改用单文件版时需重新接入。
 记录位置和自定义目录的设置见中文版说明。
 https://github.com/Arctic927/token-atlas/blob/main/README.zh-CN.md

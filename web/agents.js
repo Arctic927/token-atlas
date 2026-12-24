@@ -208,11 +208,14 @@
     $('export').hidden = $('sync').hidden = !hasCalendar;
     title.textContent = hasCalendar ? calendarTitle(active) : t('Usage overview','用量概览');
     document.title = 'Token Atlas · ' + title.textContent;
+    const updater = $('software-update');
     if (hasCalendar && nav.parentElement === welcome) {
       document.querySelector('.header-row').prepend(nav);
       $('status').before(picker);
+      if (updater) manager.before(updater);
     } else if (!hasCalendar && nav.parentElement !== welcome) {
       welcome.prepend(picker);
+      if (updater) welcome.prepend(updater);
       welcome.insertBefore(nav,privacy);
     }
     if (!hasCalendar) prompt.textContent = state.agents.some(a=>a.scanning) ? t('Reading local sessions…','正在整理本机记录…') : t('Choose an app to connect','选择要接入的应用');

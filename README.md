@@ -54,7 +54,8 @@ The English view uses local rules to render Chinese project labels, descriptions
 | Find your busiest day | Click the date on the **Peak day** card. |
 | Explore a day | Hover over a square for a preview. Click it for exact usage and the top four projects. Expand the breakdown for all projects and exact counts. |
 | Compare dates | Select a square, then use the left and right arrow keys to move by day or the up and down keys to move by row. |
-| Check for updates | Click the day's token total for the counting method and last read time. Click **Refresh** to check for new sessions immediately. |
+| Refresh usage | Click the day's token total for the counting method and last read time. Click **Refresh** to check for new sessions immediately. |
+| Update the standalone app | Click the circled up arrow in the upper right. A red dot means a new release is available. Select **Update and restart** to install it. |
 | Save a copy | Click the download icon to export an offline HTML snapshot. You can leave out project summaries. A snapshot shows usage at the time of export and works in both languages. |
 
 ## Common questions
@@ -98,7 +99,11 @@ The `.local` folder and exported snapshots can contain private project names and
 
 **How do I upgrade?**
 
-Quit Token Atlas. For the single EXE, replace the old file with the new one. Your data stays in `%LOCALAPPDATA%\Token Atlas`. For the ZIP, extract the new archive into the original folder and keep `.local`. When switching from ZIP to the single EXE, choose **Connect automatically** again for each app.
+- **Standalone v1.9.0 or later** — Click the circled up arrow and choose **Update and restart**. The app downloads the EXE, verifies the release signature and SHA-256 digest, replaces the current file and reopens. Keep the EXE in a writable folder. A failed download or verification leaves the old version in place.
+- **Earlier standalone versions** — Quit Token Atlas and replace your EXE with the [latest standalone download](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe) once. Keep your original filename if you use a shortcut. Connections and usage stay in `%LOCALAPPDATA%\Token Atlas`.
+- **ZIP** — Quit the app, extract the new ZIP into the original folder and keep `.local`. When switching from ZIP to the single EXE, choose **Connect automatically** again for each app.
+
+The standalone app checks the public GitHub release at startup and periodically while open. You can also select **Check for updates**. These requests send no project, session or usage data. The calendar works offline. Downloading a new EXE requires a click.
 
 ## Run from source
 
@@ -119,6 +124,7 @@ If your browser doesn't open, visit [127.0.0.1:43721](http://127.0.0.1:43721/). 
 - To build the Windows x64 client, install Visual Studio 2022 or Build Tools with the C++ desktop workload and Windows SDK. Run `.\windows\build.ps1` in Windows PowerShell. The script downloads a pinned WebView2 SDK and verifies its SHA-256 checksum. Set `TOKEN_ATLAS_WEBVIEW2_PACKAGE` to use a local nupkg file.
 - Run `.\windows\package.ps1 -Standalone` to build the EXE, ZIP, and `SHA256SUMS.txt` from the current Git commit in `dist`. The build verifies the Node.js archive. Set `TOKEN_ATLAS_NODE_PACKAGE` to use a local copy of `node-v24.24.0-win-x64.zip`. Omit `-Standalone` for the ZIP alone.
 - Run `.\windows\test-standalone.ps1` to test the packaged EXE with WebView2 and synthetic sessions.
+- Official releases also include `Token-Atlas-windows-x64.exe.sig`. Publish the detached signature with the matching EXE, ZIP and checksums under the exact `vX.Y.Z` tag. The Windows publisher key stays in the signing user's CNG key store. Builds without it cannot be distributed as trusted in-app updates. The detached signature is separate from Windows Authenticode.
 - The app includes vector icons. In the ZIP and source builds, `.\windows\local-icons.ps1` can use installed Windows icons for some apps. Restart Token Atlas after running it.
 - For legacy Codex account and phone features, run `node server.mjs --classic --open`. Classic mode may resume previously configured sharing or uploads. Read the [classic web guide](Web.md) first.
 

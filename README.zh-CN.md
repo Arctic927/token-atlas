@@ -98,7 +98,11 @@ Token Atlas 按本机时区统计有用量记录的会话。其他设备上的�
 
 **如何升级？**
 
-先退出 Token Atlas。使用单文件版时，直接用新版 EXE 替换旧文件，数据保留在 `%LOCALAPPDATA%\Token Atlas`。使用 ZIP 版时，把新版压缩包完整解压到原目录，保留 `.local` 文件夹。从 ZIP 版首次改用单文件版时，需要重新点一次「自动接入」。
+- **单文件版 v1.9.0 及以上** — 点击右上角圆圈中的向上箭头。红点表示有新版，点「更新并重启」即可下载、验证发布签名和 SHA-256 校验值、替换原文件并重新打开。请把 EXE 放在可写的文件夹中。下载或验证失败时会保留原版本。
+- **较早的单文件版** — 退出应用，[下载新版 EXE](https://github.com/Arctic927/token-atlas/releases/latest/download/Token-Atlas-windows-x64.exe) 并手动替换一次。使用快捷方式时请保留原文件名。接入配置和用量保留在 `%LOCALAPPDATA%\Token Atlas`。
+- **ZIP 版** — 退出程序，把新版压缩包完整解压到原目录并保留 `.local`。首次改用单文件版时，需要重新点一次「自动接入」。
+
+单文件版会在启动后和保持打开期间定期向 GitHub 查询最新公开版本，也可点击「检查更新」。请求不包含项目、会话或用量数据。离线时仍可查看日历。只有点击「更新并重启」才会下载新版 EXE。
 
 ## 从源码启动
 
@@ -119,6 +123,7 @@ node server.mjs --open
 - 编译 Windows x64 客户端需要 Visual Studio 2022 或 Build Tools 的 C++ 桌面开发组件和 Windows SDK。在 Windows PowerShell 中运行 `.\windows\build.ps1`。脚本会下载固定版本的 WebView2 SDK 并校验 SHA-256，也可设置 `TOKEN_ATLAS_WEBVIEW2_PACKAGE` 指向本地 nupkg 文件。
 - 运行 `.\windows\package.ps1 -Standalone` 从当前 Git 提交生成单文件 EXE、ZIP 和 `SHA256SUMS.txt`，输出到 `dist`。脚本会校验 Node.js 压缩包，也可设置 `TOKEN_ATLAS_NODE_PACKAGE` 指向本地的 `node-v24.24.0-win-x64.zip`。只打包 ZIP 时可去掉 `-Standalone`。
 - 运行 `.\windows\test-standalone.ps1`，使用 WebView2 和模拟会话测试打包后的单文件 EXE。
+- 正式版还需要将 `Token-Atlas-windows-x64.exe.sig` 与对应的 EXE、ZIP、校验文件一起发布到同一 `vX.Y.Z` 标签下。签名密钥保存在发布者 Windows 用户的 CNG 密钥存储中。未使用此密钥的构建不能作为应用内更新分发。这里的独立签名与 Windows Authenticode 签名相互独立。
 - 默认使用内置矢量图标。ZIP 版和源码版可运行 `.\windows\local-icons.ps1`，为部分应用使用本机图标，然后重启程序。
 - 旧版账号与手机功能可通过 `node server.mjs --classic --open` 启动。旧模式可能恢复之前的共享和上传设置，使用前请查阅[旧版网页说明](Web.md)。
 

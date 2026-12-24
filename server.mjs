@@ -23,6 +23,14 @@ const agents = localAgents ? (await import('./lib/agents.mjs')).createAgents() :
 const port = Number(process.env.TOKEN_ATLAS_PORT || 43721);
 const url = 'http://127.0.0.1:' + port;
 const asset = file => readFileSync(join(root, 'web', file), 'utf8');
+const standalone = desktop && agents && process.platform === 'win32' && process.env.TOKEN_ATLAS_EXECUTABLE;
+const updates = standalone && (await import('./lib/updates.mjs')).createUpdater({
+  current:JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version,
+  exe:standalone, result:process.env.TOKEN_ATLAS_UPDATE_RESULT,
+  notify:() => console.log('atlas:install')
+});
+delete process.env.TOKEN_ATLAS_EXECUTABLE;
+delete process.env.TOKEN_ATLAS_UPDATE_RESULT;
 function agentIcons() {
   const rules = [];
   for (const id of Object.keys(agentNames)) {
@@ -45,7 +53,8 @@ const template = offline => asset('index.html')
 const liveTemplate = localAgents ? asset('index.html')
   .replace('<!-- MOBILE -->','')
   .replace('/* SHEET */',() => asset('style.css') + '\n' + asset('agents.css') + '\n' + agentIcons())
-  .replace('/* SCRIPT */',() => calendarScript + '\n;\n' + asset('agents.js')) : template(false);
+  .replace('/* SCRIPT */',() => calendarScript + '\n;\n' + asset('agents.js') +
+    (updates ? '\n;\n' + asset('updates.js') : '')) : template(false);
 let offlineTemplate;
 
 const profiles = new Map();
@@ -267,6 +276,13 @@ async function serve(req,res) {
       return respond(res,200,'text/html',html(state,query.get('brief') === '1',query.get('lang')));
     }
     if (req.headers['x-atlas'] !== '1') return deny(res);
+    if (updates && req.url === '/updates') {
+      if (req.method === 'GET') return json(res,updates.automatic());
+      if (req.method !== 'POST' || req.headers.origin !== url ||
+          req.headers['sec-fetch-site'] !== 'same-origin') return deny(res);
+      const {action,version} = await readJSON(req,256);
+      return json(res,updates.action(action,version));
+    }
     if (req.url === '/api' && ['GET','POST'].includes(req.method)) {
       agents.refresh(req.method === 'POST');
       return json(res,agents.view());
@@ -362,7 +378,17 @@ if (flags.has('--web-address')) {
     if (desktop) {
       // The tray process owns the only writer. EOF also covers a crashed host.
       // Start reading after bind so an occupied port can fail immediately.
-      const stop = () => process.exit(0);
+      let ack = '', closing = false;
+      if (updates) process.stdin.on('data',chunk => { ack = (ack+chunk).slice(0,16); });
+      const stop = () => {
+        if (closing) return;
+        closing = true;
+        if (!updates) process.exit(0);
+        server.close();
+        server.closeAllConnections();
+        agents.close();
+        updates.close(ack === 'apply\n').then(()=>process.exit(0),()=>process.exit(1));
+      };
       process.stdin.once('end',stop).once('error',stop).resume();
     }
     console.log(desktop ? 'atlas:ready' : 'Token Atlas  ' + url);
@@ -370,6 +396,7 @@ if (flags.has('--web-address')) {
     if (agents) {
       if (desktop) console.log('atlas:background=0');
       agents.refresh();
+      if (updates) setTimeout(updates.automatic,1500).unref();
       return;
     }
     refresh(current());
